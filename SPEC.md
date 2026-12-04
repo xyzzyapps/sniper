@@ -1,0 +1,1041 @@
+# SNIPER - Software Requirements and Architecture Specification
+
+Version: 0.2.0  
+Status: implemented and verified  
+Date: 2026-12-04  
+Audience: maintainers and future implementation agents
+
+This document is the source of truth for SNIPER: what it is, how it behaves,
+how it is built, and which invariants must not regress.
+
+![SNIPER title screen](docs/title.png)
+
+## 1. Product overview
+
+SNIPER is a PICO-8 style, two-player cover shooter. Blue and red soldiers duel
+in a single-screen, procedurally generated arena. Each rifle holds one round
+and takes 1.5 seconds to reload. A single hit ends the round. The reload window
+is deliberately longer than a movement burst, so the core loop is:
+
+1. Gain line of sight.
+2. Fire.
+3. Use the reload window to move behind cover.
+4. Reposition while the opponent reloads.
+
+The game is implemented in Dart. The simulation and renderer are pure Dart; a
+thin browser host supplies keyboard input, Web Audio and a 128x128 canvas.
+
+## 2. Goals and non-goals
+
+### Goals
+
+- Reproduce the reference look: yellow dithered terrain, black brick cover,
+  tiny soldiers, green trees, chunky pixel text.
+- Obey PICO-8 display constraints: 128x128 internal resolution, fixed 16-colour
+  palette, nearest-neighbour upscaling, 3x5 bitmap font.
+- Deliver a complete duel loop: title, mode select, rounds, score, match end,
+  rematch, pause.
+- Generate fair arenas every round, with cover and no opening sightline.
+- Keep the simulation deterministic and testable without a browser.
+- Ship no runtime image or audio assets.
+
+### Non-goals (current version)
+
+- Online or network multiplayer.
+- Campaigns, progression, persistence or high-score tables.
+- Gamepad, touch or mouse aiming.
+- Destructible cover, grenades, melee or health systems.
+- Native PICO-8 `.p8` cartridge export.
+- Mobile-first layout or virtual controls.
+
+## 3. Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Arena | The 16x14 tile playfield, rendered below the 16px HUD. |
+| Tile | 8x8 pixel cell. Types: floor, rock, wall, tree. |
+| Cover | Any solid tile: rock, wall or tree. |
+| LOS | Line of sight; a sampled segment free of solid tiles. |
+| Round | One life. A single hit or the round clock ends it. |
+| Match | Best-of series, first to three round wins. |
+| Reload | 1.5 second weapon lockout after firing. |
+| Aim assist | Narrow LOS-validated snap toward the opponent on fire. |
+| Framebuffer | 128x128 array of palette indices rendered each frame. |
+
+## 4. Functional requirements
+
+### FR-1 Title screen
+
+On launch the game MUST show a title screen over a live preview of the first
+round's arena. The preview MUST use the same seed as the first round. The title
+MUST show the selected mode, controls, and the five-digit seed.
+
+### FR-2 Mode selection
+
+The title MUST allow selecting local two-player mode with `1` and CPU mode with
+`2`. Two-player mode is the default. The mode line MUST visibly mark the
+selected option.
+
+### FR-3 Start
+
+`Enter` MUST start a match from the title. `Z` and `Space` also start from the
+title for convenience. Starting a match MUST create a new `Match` with the
+current seed, place both soldiers at mirrored spawn points and enter the round
+intro.
+
+### FR-4 Movement
+
+- Movement MUST be eight-directional and constant speed.
+- Diagonal movement MUST be normalised; diagonal speed MUST equal cardinal
+  speed.
+- Soldiers MUST collide with solid tiles, slide along walls and remain inside
+  the arena.
+- Movement MUST be disabled during round intro and round-over phases.
+
+### FR-5 Aim
+
+- Player aim MUST follow the last non-zero movement direction, snapped to the
+  nearest of eight compass directions.
+- A stationary player MUST retain their previous aim.
+- The CPU MAY supply a continuous aim direction through `PlayerInput.aim`.
+
+### FR-6 Fire and reload
+
+- Firing MUST require a ready rifle (`reload == 0`).
+- Firing MUST spawn a bullet at `position + aim * 2.2` with speed 150 px/s and
+  lifetime 1.4 s.
+- Firing MUST start a 1.5 s reload, reset the muzzle flash timer and emit a
+  `ShotFired` event.
+- Holding fire MUST auto-fire immediately when the reload completes.
+- Reload completion MUST emit `ReloadCompleted`, once per reload.
+- Reload state MUST persist through movement.
+
+### FR-7 Aim assist
+
+On fire, if the opponent is alive, the angular error between the soldier's aim
+and the direction to the opponent is at most 0.34 radians (~19.5 degrees), and
+LOS from soldier centre to opponent centre is clear, the shot MUST snap to the
+opponent and the visible aim MUST update to the snapped direction.
+
+Rationale: keyboard aim is limited to eight directions while the CPU originally
+had continuous aim. The snap keeps duels about cover and timing rather than
+pixel alignment, and it is available to both sides.
+
+### FR-8 Bullets
+
+- Bullets MUST be simulated with substeps of at most 1.1 px to prevent tunnelling.
+- A bullet MUST die on a solid tile, emit `BulletHitWall`, spawn impact
+  particles and apply light camera shake.
+- A bullet MUST kill a living opponent when within 3.0 px of the opponent's
+  centre plus the bullet radius.
+- Bullets MUST NOT collide with their owner.
+- A kill MUST stop bullet resolution for that tick and clear dead bullets.
+
+### FR-9 Damage and scoring
+
+- A hit MUST kill in one shot.
+- The killer MUST receive one round point.
+- Scores MUST persist across rounds.
+- The victim's corpse and blood particles MUST remain visible until the arena
+  is replaced.
+
+### FR-10 Round flow
+
+The match state machine MUST be:
+
+```
+intro --1.5 s--> playing --kill--> roundOver --2.2 s--> intro (next round)
+                   |                                     |
+                   +--75 s timeout--> roundOver (draw)   +--> matchOver (if someone reached 3)
+```
+
+- During intro, movement and firing MUST be disabled.
+- During playing, soldiers, bullets, particles and the round clock MUST update.
+- During roundOver, soldiers and particles MUST continue animating but no new
+  bullets or movement input MUST be accepted.
+- The round-result overlay MUST be delayed by 0.55 s after entering roundOver so
+  the hit and corpse are visible.
+- After roundOver, a new arena MUST be generated for the next round unless the
+  match is decided.
+
+### FR-11 Round clock and draws
+
+The round MUST last 75 seconds of simulated playing time. If it expires with no
+hit, the round MUST be recorded as a draw with no score, and a new arena MUST be
+generated after the result screen.
+
+### FR-12 Match end and rematch
+
+- Reaching three round wins MUST set the match winner.
+- After the final round-over, the app MUST enter the results screen.
+- The results screen MUST show the winner, final score and a blinking rematch
+  prompt.
+- `Enter`, `Z`, `Space` or `R` on results MUST start a fresh match with a new
+  seed and a new preview arena.
+
+### FR-13 Pause and restart
+
+- `Esc` or `P` during a match MUST pause the simulation.
+- While paused, the last frame MUST remain visible under a dark dither and a
+  pause panel.
+- `Esc`, `Enter`, `Z` or `Space` MUST resume.
+- `R` while paused MUST restart with a new seed.
+
+### FR-14 HUD
+
+The top 16 pixels MUST contain a black strip with:
+
+- Player 1 label and three 3x3 score pips, left.
+- Player 2 label and three score pips, right.
+- Round number and round clock, centre.
+- Mode and five-digit seed, second line.
+- A dark blue divider on row 15.
+
+The clock MUST turn red at 10 seconds or fewer. Pips MUST fill in the player's
+colour as rounds are won.
+
+### FR-15 Debug overlay
+
+`F1` MUST toggle a debug view containing:
+
+- 8px tile grid.
+- LOS segment between soldiers, green when clear and red when blocked.
+- Full arena seed, phase, player positions and reload timers.
+- Current render clock.
+
+### FR-16 Audio
+
+- `M` MUST toggle mute.
+- The title MUST display the current sound state.
+- Sound effects MUST be synthesized at runtime with Web Audio oscillators.
+- Supported cues: shot, wall impact, reload complete, soldier killed, round
+  start, round end (win/draw) and match end.
+- Audio MUST be unlocked on the first user gesture and MUST never throw into the
+  game loop.
+
+### FR-17 Determinism and seeds
+
+- Arena generation and AI MUST be deterministic for a given seed.
+- The first round seed MUST equal the match base seed.
+- Round N (zero-based) MUST use `baseSeed + N * 7919`.
+- The title MUST display the five-digit base seed.
+- The HUD MUST display the five-digit current round seed.
+- The debug overlay MUST display the full current arena seed.
+- A fixed seed plus a per-tick input log MUST replay the same simulation.
+
+### FR-18 CPU opponent
+
+In CPU mode the CPU MUST control player 2 and follow the behaviour in section 9.
+It MUST use the same movement, reload, bullet and cover rules as the player.
+
+## 5. Display and palette
+
+### 5.1 Display contract
+
+| Property | Value |
+| --- | --- |
+| Internal resolution | 128x128 |
+| HUD height | 16 px |
+| Arena resolution | 128x112 |
+| Arena grid | 16x14 tiles |
+| Tile size | 8 px |
+| Frame rate | fixed 60 simulation ticks/s |
+| Scaling | CSS nearest-neighbour |
+| Page shell | dark cabinet, scanlines, vignette |
+
+The canvas element is created at 128x128 and stretched with CSS
+`image-rendering: pixelated`. `CanvasView` writes RGBA bytes into an `ImageData`
+and calls `putImageData` once per animation frame.
+
+### 5.2 PICO-8 palette
+
+| Index | Name | Hex | Typical use |
+| --- | --- | --- | --- |
+| 0 | black | `#000000` | outlines, walls, HUD |
+| 1 | dark blue | `#1d2b53` | blue shade, grid, borders |
+| 2 | dark purple | `#7e2553` | red shade, blood |
+| 3 | dark green | `#008751` | grass, tree shade |
+| 4 | brown | `#ab5236` | speckles, tree trunk |
+| 5 | dark grey | `#5f574f` | rock, wall tops, muted UI |
+| 6 | light grey | `#c2c3c7` | wall highlight, secondary text |
+| 7 | white | `#fff1e8` | highlights, pips, bullets |
+| 8 | red | `#ff004d` | red soldier, blood, danger |
+| 9 | orange | `#ffa300` | reload progress, muzzle sparks |
+| 10 | yellow | `#ffec27` | ground, title, ready state |
+| 11 | green | `#00e436` | grass, tree canopy |
+| 12 | blue | `#29adff` | blue soldier, LOS |
+| 13 | lavender | `#83769c` | reserved |
+| 14 | pink | `#ff77a8` | reserved |
+| 15 | peach | `#ffccaa` | faces, red highlight |
+
+The game MUST NOT use colours outside this palette in the framebuffer.
+
+### 5.3 Art direction
+
+- Ground: yellow base with deterministic black stipple (one dot per 13 pixels)
+  and sparse brown specks.
+- Cover: walls are grey stone blocks with black mortar, a 5px checkered top face,
+  a light top edge, damage gaps and base rubble. Vertical wall runs merge into
+  continuous faces. The arena border uses a low 7px blue rim so the field stays
+  open.
+- Rocks: 10x9 boulder sprites (three variants) with black outlines, grey
+  highlights, moss and ground shadows.
+- Trees: 15x19 canopy with dark green patches, red fruit and a red/brown trunk.
+- Soldiers: 9x10 body, 4px animated legs, dark helmet with a white glint and
+  brim, peach face, player-coloured uniform, grey vest, backpack on back and side
+  poses, and an 11.5px multi-segment rifle with brown stock, hand and muzzle
+  flash. A 7x1 reload line appears above the head while reloading; ready shows
+  the full player-coloured line.
+- Walls, rocks, trees and soldiers are depth-sorted by base Y. Reload indicators
+  render in a late UI pass.
+- The camera is an oblique 3/4 overhead view, not a rotated-diamond isometric
+  projection. The 16x14 collision grid stays axis-aligned, preserving aim and
+  two-player readability while tall cover and shadows provide the depth.
+
+## 6. Architecture
+
+### 6.1 Layering
+
+```
++-------------------------------------------------------------------+
+| Browser shell                                                     |
+| web/index.html, web/main.dart                                     |
+|   - canvas element, CRT styling, script load                      |
++-------------------------------+-----------------------------------+
+                                |
++-------------------------------v-----------------------------------+
+| SniperApp (lib/src/web/app.dart)                                  |
+|   requestAnimationFrame -> fixed-step accumulator -> render       |
+|                                                                   |
+|   WebInput ---- InputState ----+                                  |
+|   CanvasView <- Framebuffer <--+--- SceneRenderer                 |
+|   GameAudio <-- GameEvent -----+                                  |
+|                                v                                  |
+|                         Game (lib/src/app/game.dart)              |
+|                           screens, mode, pause, events            |
+|                                |                                  |
+|                         Match (lib/src/core/match.dart)           |
+|                           rounds, soldiers, bullets, particles    |
+|                           |              |                        |
+|                    LevelGenerator      AiController (CPU only)    |
+|                    pathfinding, LOS, collision, RNG               |
++-------------------------------------------------------------------+
+```
+
+### 6.2 Layer rules
+
+- `lib/src/core/` MUST remain free of `dart:ui`, `package:web`, DOM and audio.
+  It must run under the Dart VM and in `dart test`.
+- `lib/src/render/` MUST remain free of browser APIs. It draws only into
+  `Framebuffer` using palette indices.
+- `lib/src/app/` orchestrates screens and MUST remain browser-free.
+- `lib/src/input/` defines plain input snapshots; it MUST remain browser-free.
+- `lib/src/web/` is the only layer allowed to import `package:web`, access the
+  DOM, create an `AudioContext` or call canvas APIs.
+
+### 6.3 Module map
+
+| File | Responsibility |
+| --- | --- |
+| `core/config.dart` | All tuning constants. |
+| `core/palette.dart` | 16-colour palette and RGBA conversion. |
+| `core/rng.dart` | xorshift32 deterministic RNG. |
+| `core/vec.dart` | 2D vector and eight-direction snapping. |
+| `core/level.dart` | `Tile`, `Decor`, `Level`; world-to-tile queries. |
+| `core/los.dart` | Sampled segment visibility. |
+| `core/collision.dart` | Circle/tile overlap, sliding movement, circle overlap. |
+| `core/pathfinding.dart` | Four-connected BFS and `TilePos`. |
+| `core/procgen.dart` | Mirrored arena generation and validation. |
+| `core/player_input.dart` | Per-tick move/fire/aim intent. |
+| `core/events.dart` | Sealed simulation event hierarchy. |
+| `core/soldier.dart` | Position, aim, reload, muzzle, animation state. |
+| `core/bullet.dart` | Projectile position, velocity, life, owner. |
+| `core/particle.dart` | Cosmetic particle motion and lifetime. |
+| `core/match.dart` | Match and round state machines, combat resolution. |
+| `core/ai.dart` | Cover-aware CPU controller. |
+| `input/input_state.dart` | Held controls plus one-shot menu actions. |
+| `app/game.dart` | Title/playing/paused/results screens, mode, seed. |
+| `render/framebuffer.dart` | Indexed buffer, primitives, Bayer/checker dither. |
+| `render/sprite.dart` | Sprite parser and transparent pixel model. |
+| `render/sprites.dart` | Soldier, tree and rock pixel art, player remaps. |
+| `render/font.dart` | 3x5 glyph data and text layout helpers. |
+| `render/scene_renderer.dart` | Terrain, cover, entities, HUD, overlays, debug. |
+| `web/app.dart` | Browser loop, URL hooks, audio unlock. |
+| `web/canvas_view.dart` | Framebuffer to RGBA `ImageData`. |
+| `web/web_input.dart` | Physical key codes to `InputState`. |
+| `web/audio.dart` | Oscillator SFX. |
+| `tool/serve.dart` | Local static server. |
+| `tool/render_preview.dart` | Offline PNG renderer for visual inspection. |
+| `tool/seed_sheet.dart` | Eight-seed arena contact sheet for visual regression. |
+
+### 6.4 Application state machine
+
+```
+title --Enter--> playing <----> paused
+                    |              |
+                    |              +--Esc/Enter--> playing
+                    |              +--R--> playing (new seed)
+                    |
+                    +--matchOver--> results --Enter/Space/Z/R--> playing
+```
+
+`Game.screen` is one of `title`, `playing`, `paused`, `results`.
+
+### 6.5 Match state machine
+
+```
+intro --(1.5 s)--> playing
+playing --(bullet hit)--> roundOver(winner)
+playing --(75 s)--> roundOver(draw)
+roundOver --(2.2 s, score < 3)--> intro(next round)
+roundOver --(2.2 s, score >= 3)--> matchOver
+```
+
+### 6.6 Game loop
+
+```
+onAnimationFrame(timestamp):
+  frameDt = clamp(timestamp - last, 0, 0.25)
+  accumulator += frameDt
+  input = WebInput.sample()
+  merged = pendingEdges.mergeEdges(input)
+  steps = 0
+  while accumulator >= 1/60 and steps < 5:
+    Game.update(1/60, steps == 0 ? merged : merged.withoutEdges())
+    accumulator -= 1/60
+    steps++
+  if steps == 5: accumulator = 0
+  if steps == 0: pendingEdges = merged
+  drain Game events into audio
+  SceneRenderer.render(Game)
+  CanvasView.present(Framebuffer)
+```
+
+Input edges are applied to the first simulation step of a frame. If a frame
+contains no step, they are merged into the next frame's first step.
+
+### 6.7 Event contract
+
+Simulation code MUST NOT play audio or draw screen effects directly. It queues
+events. The hierarchy is:
+
+```
+GameEvent
+  ShotFired(player, position, direction)
+  ReloadCompleted(player)
+  BulletHitWall(position)
+  SoldierKilled(victim, killer, position)
+  RoundStarted(round, seed)
+  RoundEnded(round, winner?, scores)
+  MatchEnded(winner, scores)
+```
+
+`Match.takeEvents()` drains its list. `Game.update` forwards match events to its
+own list. `Game.takeEvents()` drains for the browser host.
+
+## 7. Data model
+
+### 7.1 Vec2
+
+Immutable `(x, y)` doubles with add/subtract/scale, length, normalisation,
+distance, equality and `snapped8()`. `snapped8` returns zero for zero input,
+cardinal unit vectors on an axis, or normalised diagonals. The threshold for
+snapping to an axis is `abs(a) > 2.414 * abs(b)`.
+
+### 7.2 Level
+
+| Field | Type | Invariant |
+| --- | --- | --- |
+| `seed` | int | Requested seed. |
+| `layoutSeed` | int | Seed actually used after retries. |
+| `width`, `height` | int | 16, 14. |
+| `tiles` | `List<int>` | Row-major `Tile.index`, length 224. |
+| `decor` | `List<Decor>` | Visual only; always on floor. |
+| `spawnA`, `spawnB` | `Vec2` | Pixel centres, mirrored, on floor. |
+
+`tileAt` returns `Tile.wall` outside bounds. `isSolidAt` treats the outside as
+solid. `tileCenter` returns the pixel centre of a tile.
+
+### 7.3 Tile
+
+`floor`, `rock`, `wall`, `tree`. Every non-floor tile is solid and blocks
+movement, bullets and LOS. This version has no non-solid decor tiles.
+
+### 7.4 Soldier
+
+| Field | Meaning |
+| --- | --- |
+| `player` | 0 blue, 1 red. |
+| `pos` | Arena pixel position (circle centre). |
+| `aim` | Unit direction; eight-way for players, continuous for CPU. |
+| `reload` | Seconds remaining; 0 means ready. |
+| `alive` | False after a hit. |
+| `muzzle` | Muzzle flash seconds remaining. |
+| `walkPhase` | Animation phase. |
+| `moving` | Whether the last movement attempt displaced the soldier. |
+| `deathTime` | Cosmetic corpse timer. |
+
+Constants: radius 2.5, speed 31 px/s.
+
+### 7.5 Match
+
+Owns the arena, two soldiers, bullets, particles, scores, phase timer, round
+clock, round winner and match winner. It persists scores across rounds but
+replaces the arena, soldiers, bullets and particles at each round start.
+
+### 7.6 InputState
+
+`p1Move`, `p1Fire`, `p2Move`, `p2Fire`, plus one-shot flags:
+`startPressed`, `selectTwoPlayers`, `selectCpu`, `pausePressed`,
+`debugPressed`, `mutePressed`, `reseedPressed`.
+
+`mergeEdges` keeps the current held state and ORs pending one-shot flags.
+`withoutEdges` keeps held state and clears all one-shot flags.
+
+## 8. Procedural generation
+
+### 8.1 Goals
+
+- Identical cover opportunities for both players.
+- No opening line of sight.
+- Guaranteed walking connectivity.
+- Usable cover near each spawn.
+- Variety across seeds and rounds.
+- Deterministic output for a seed.
+
+### 8.2 Algorithm
+
+```
+generate(seed):
+  for attempt in 0..249:
+    layoutSeed = mix(seed, attempt)
+    level = build(seed, layoutSeed)
+    if validate(level): return level
+  return fallback(seed)
+```
+
+`mix` avalanches the requested seed with the attempt counter using 32-bit
+multiplicative mixing. Retries therefore produce unrelated candidates.
+
+### 8.3 Build steps
+
+1. Fill 16x14 with floor.
+2. Build a one-tile solid border.
+3. Choose a spawn row in 4..9.
+4. Build a central ruin on the left half and mirror it. Four styles:
+   - long broken wall through the spawn row;
+   - angled bunker;
+   - gate posts;
+   - rectangular compound with side walls, top/bottom walls, a central gate and
+     a mirrored boulder. The compound is only used when the spawn row leaves
+     three tiles of clearance above and below.
+   The spawn row is always blocked on the centre-left, guaranteeing no opening
+   sightline.
+5. Place 4..6 rock clusters per half at x 1..6, y 1..12. Shapes: 1x1, 2x1,
+   1x2, and a three-tile corner. Mirror each tile to the right half.
+6. Place 1..2 trees per half at x 1..6, y 2..11, mirrored.
+7. Clear a 3x3 floor area around both spawn tiles. This overrides cover but
+   never the border.
+8. Scatter 26 decor attempts on floor tiles, avoiding both 3x3 spawn rooms.
+   Kinds: grass (weighted), pebble, rubble, flower, crater, bones, debris, track.
+9. Return the level with mirrored pixel-centre spawns.
+
+Every write helper mirrors the tile horizontally (`x -> width - 1 - x`) and
+refuses to overwrite the border.
+
+### 8.4 Validation requirements
+
+A layout is accepted only if all of the following hold:
+
+- Both spawn tiles are floor.
+- Interior cover count is between 14 and 88 tiles. Border tiles are excluded.
+- Each spawn has at least two open four-neighbour exits.
+- There is at least one solid tile within Chebyshev distance 4 of each spawn,
+  excluding the border.
+- There is no LOS between the two spawn centres.
+- A four-connected walking route exists between spawn tiles.
+- The interior floor ratio is at most 0.78.
+
+### 8.5 Fallback
+
+If all 250 attempts fail, a fixed symmetric arena is returned: border walls,
+central wall posts at columns 6 and 9 rows 5..9, mirrored rocks and trees, clear
+spawns at row 7, and deterministic decor. The fallback is not expected to be
+used but keeps the game playable.
+
+### 8.6 Seed handling
+
+- `Game` base seeds are five-digit (0..99999) in normal play. A random base seed
+  is drawn on launch unless a `seed` URL parameter is supplied.
+- Round seed = `(baseSeed + roundIndex * 7919) & 0xFFFFFFFF`.
+- The title displays the five-digit base seed. The HUD displays the five-digit
+  current round seed. The debug overlay shows the full current round seed.
+- A new match advances the base seed by 7919 modulo 100000.
+
+## 9. CPU AI
+
+### 9.1 Controller state
+
+- Reaction timer, reset when LOS is gained.
+- LOS memory from the previous tick.
+- BFS path, target point and think timer.
+- Stuck accumulator.
+- Deterministic xorshift RNG for think jitter and aim jitter.
+
+Constants: reaction 0.32 s, aim jitter 0.012 rad, think interval 0.18 s plus up
+to 0.12 s random.
+
+### 9.2 Decision loop
+
+| Loaded? | LOS? | Behaviour |
+| --- | --- | --- |
+| Yes | Yes | Stop, wait for reaction, fire. |
+| No | Yes | Move to a hidden tile adjacent to cover. |
+| Yes | No | Move to a cover-adjacent tile with LOS; fall back to enemy tile. |
+| No | No | Hold position. |
+
+`_findHiddenTile` searches a six-tile radius for floor tiles that:
+- are at least 4 px away from the AI and at least 18 px from the enemy;
+- have no LOS to the enemy;
+- have at least one solid tile in the 8-neighbourhood.
+
+It chooses the lowest score: distance from self, plus 24 if within 30 px of the
+enemy.
+
+`_findEngageTile` searches the same radius for floor tiles that:
+- are at least 4 px away from the AI;
+- are 22..112 px from the enemy;
+- have LOS to the enemy.
+
+Score = `0.7 * distanceFromSelf + 0.5 * abs(distanceToEnemy - 58) - 18` when
+cover-adjacent.
+
+### 9.3 Navigation
+
+- Paths use four-connected BFS over floor tiles. Neighbour order is
+  up, down, left, right, so paths are deterministic.
+- The AI follows waypoint centres with `moveCircle`, so it cannot pass through
+  walls.
+- If a target exists but displacement is under 0.04 px for 0.55 s, the path and
+  target are dropped and a new plan is requested.
+- Navigation resets automatically when the arena instance changes.
+
+### 9.4 Aim and fire
+
+- With LOS, the AI passes a continuous aim direction at the enemy with small
+  angular jitter.
+- It fires only with LOS, a ready rifle, an expired reaction timer and distance
+  below 110 px.
+- Shot direction still goes through the same aim-assist and collision rules as
+  the player.
+
+## 10. Rendering
+
+### 10.1 Pipeline
+
+1. Clear framebuffer to black.
+2. Draw terrain: yellow overscan rectangle, interior stipple, decor, floor edge.
+3. Build a drawable list containing every wall and rock tile, every tree and
+   every soldier. Key each entry by base Y, type order (cover 0, tree 1, soldier
+   2) and x position.
+4. Sort ascending by base Y, then type order, then x, and draw.
+5. Draw soldier reload indicators in a late UI pass.
+6. Draw bullets with trails.
+7. Draw particles.
+8. Draw HUD (match screens only).
+9. Draw phase/screen overlays.
+10. Draw debug overlay if enabled.
+11. `CanvasView` expands indices to RGBA and uploads.
+
+### 10.2 Framebuffer primitives
+
+`pset`, `pget`, `hline`, `vline`, `fillRect`, `rect`, `line` (Bresenham),
+`fillCircle`, `circle`, `blit`, `checker` and `bayer`.
+
+`blit` supports horizontal flip and a 16-entry palette remap. Transparent pixels
+use index 255 and are skipped.
+
+`checker(x, y, w, h, color, step)` fills pixels where `(x + y) % step == 0`.
+
+`bayer(x, y, w, h, color, threshold)` uses a 4x4 ordered matrix; `threshold` is
+the number of 16 cells painted (8 = 50%, 12 = 75%, 14 = 87.5%).
+
+### 10.3 Ground
+
+Base yellow. For every interior pixel:
+
+```
+h = (x * 73856093) XOR (y * 19349663) XOR (layoutSeed * 83492791)
+if h % 13 == 0: black dot
+else if h % 167 == 0: brown dot
+```
+
+Terrain is overscanned by 3 px on every side so camera shake cannot reveal black
+edges. The HUD covers the top overscan.
+
+### 10.4 Walls and rocks
+
+- Tall ruin wall:
+  - top face 8x5 at `y - 9`, dark grey with a 50% black checker, light top
+    edge, and occasional top-edge damage gaps;
+  - front face 8x10 at `y - 4`, dark grey with black mortar seams and light
+    grey chips;
+  - a 3px checked ground shadow and base rubble only at the bottom of a
+    vertical run.
+- Vertical runs merge: if the tile above is a wall, the top face is skipped; if
+  the tile below is a wall, the base shadow and rubble are skipped. A continuous
+  column therefore reads as one tall wall rather than stacked blocks.
+- Border walls are a separate low rim: 2px dark grey top face and a 7px
+  dark-blue front face. This keeps the playfield visually open.
+- Rock: one of three 10x9 boulder sprites drawn at `(x - 1, y - 1)`, selected by
+  `(tx * 7 + ty * 13 + layoutSeed) % 3`, with a checked ground shadow and
+  deterministic moss pixels.
+
+### 10.5 Soldiers
+
+- Shadow: dithered 11x3 ellipse under the feet.
+- Body: 9x10 sprite, down/up/side chosen by aim Y; side flipped when aiming
+  left.
+- Abstract sprite indices are remapped per player:
+  - 0 outline -> 0
+  - 1 primary -> 12 (blue) or 8 (red)
+  - 2 shade -> 1 or 2
+  - 3 highlight -> 7
+  - 4 face -> 15
+  - 5 dark -> 0
+  - 6 gun outline -> 0
+  - 7 gun metal -> 6
+  - 8 gun wood -> 4
+  - 9 vest/pouch -> 5
+- Legs: two 3px-wide, 4px-tall boots with black outline and a 1px primary
+  core. They alternate by one pixel with `walkPhase`.
+- Rifle: 11.5px from the chest. A black underlay line and a coloured line offset
+  one pixel along the perpendicular produce a 2px gun. Brown stock 4.0..6.4,
+  grey receiver 6.2..9.0, grey barrel 9.0..11.5, white tip, peach hand at 6.0.
+- Muzzle flash: 3x3 orange with a white centre, red cross arms and yellow
+  corners.
+- Reload indicator: 7x1 line at `cy - 16`, growing left to right. Orange while
+  reloading; full player colour with a white tip when ready. Omitted at zero.
+- Corpse: 11x5 black heap, shade fill, player-colour strip, deterministic red
+  blood dither.
+
+### 10.6 Draw order and occlusion
+
+Every wall, rock, tree and soldier is a drawable keyed by base Y. Sorting is
+ascending by Y, then by type order (cover 0, tree 1, soldier 2), then by x. A
+soldier north of a wall or tree therefore draws first and can be occluded by the
+cover in front of them; a soldier south of it draws later and appears in front.
+Vertical wall runs merge into continuous tall faces.
+
+Reload indicators are drawn after the whole world as a UI pass, so they remain
+visible even when the soldier is behind cover. Bullets and particles are drawn
+after the world as well.
+
+### 10.7 HUD layout
+
+| Element | Position |
+| --- | --- |
+| P1 text | x 3, y 3 |
+| P1 pips | x 13/18/23, y 4, 3x3 |
+| P2 text | right edge 125, y 3 |
+| P2 pips | x 100/105/110, y 4 |
+| Round + clock | centred at y 3 |
+| Mode + seed | centred at y 9 |
+| Divider | y 15, dark blue |
+
+Filled pips are solid player colour with a white top pixel. Empty pips are dark
+grey outlines with a dark blue centre.
+
+### 10.8 Overlays
+
+| Overlay | Geometry | Notes |
+| --- | --- | --- |
+| Round intro | ±full width band y 44..84, 87.5% Bayer | `ROUND n` scale 2, `READY`/`FIGHT!` |
+| Round over | arena dim 87.5%, panel 18,44,92,42 | Appears 0.55 s after roundOver |
+| Pause | full-screen dim 87.5%, panel 24,44,80,40 | Esc resume, R restart |
+| Results | full-screen dim 87.5%, panel 12,36,104,56 | Winner, score, rematch |
+| Title | 50% Bayer, panel 6,12,116,108 | Logo, mode, controls, seed |
+
+Panels are black with a grey border, a dark blue inner border and yellow corner
+pixels. Title text uses a 1 px drop shadow.
+
+### 10.9 Camera shake
+
+Match shake starts at 2.4 on fire, 4.0 on kill and 0.8 on wall impact, decaying
+at 12 px/s. Renderer applies integer `sin/cos` offsets to terrain, cover,
+entities, bullets and particles. HUD and overlays do not shake.
+
+## 11. Input
+
+### 11.1 Bindings
+
+Physical `KeyboardEvent.code` values are used for layout independence.
+
+| Function | Codes |
+| --- | --- |
+| P1 up/down/left/right | ArrowUp, ArrowDown, ArrowLeft, ArrowRight |
+| P1 fire | KeyZ, KeyX |
+| P2 up/down/left/right | KeyW, KeyS, KeyA, KeyD |
+| P2 fire | Space |
+| Start/rematch | Enter, NumpadEnter, KeyZ, Space |
+| Mode | Digit1, Digit2 |
+| Pause | Escape, KeyP |
+| Debug | F1 |
+| Mute | KeyM |
+| Reseed/restart | KeyR |
+
+Game keys call `preventDefault`. Held keys clear on window blur. One-shot flags
+are recorded on the non-repeat keydown and cleared after sampling.
+
+### 11.2 Axis normalisation
+
+Each player's move vector is summed from held keys and normalised. Opposing keys
+cancel. Diagonals are normalised to unit length.
+
+## 12. Audio
+
+`GameAudio` lazily creates a single `AudioContext` on the first keydown or
+pointerdown. Every cue is an oscillator with a gain envelope:
+
+```
+setValueAtTime(0.0001, start)
+exponentialRampToValueAtTime(gain, start + 0.005)
+exponentialRampToValueAtTime(0.0001, start + duration)
+stop(start + duration + 0.03)
+```
+
+Cue mapping:
+
+| Event | Sound |
+| --- | --- |
+| ShotFired | Saw 240 -> 52 Hz plus square 90 -> 45 Hz |
+| BulletHitWall | Square 150 -> 70 Hz, short |
+| ReloadCompleted | Square 880 -> 1320 Hz, short |
+| SoldierKilled | Saw 520 -> 70 Hz plus square 130 -> 40 Hz |
+| RoundStarted | Two-note 330/440 blip |
+| RoundEnded win | 392/523/659 ascending |
+| RoundEnded draw | 220/180 descending |
+| MatchEnded | 392/523/659/784 arpeggio |
+
+If the context cannot be created or resumed, audio is silently disabled. No
+exception may escape into the game loop.
+
+## 13. Build and deployment
+
+### 13.1 Commands
+
+```powershell
+dart pub get
+dart compile js -O2 -o web/main.dart.js web/main.dart
+dart run tool/serve.dart
+```
+
+The server binds `127.0.0.1` only. It serves `web/`, rejects paths containing
+`..` or backslashes, disables caching and maps HTML/JS/CSS/PNG/SVG/WAV content
+types. Port defaults to 8080 and falls back through 8087 when no port was passed
+explicitly; passing a port disables the fallback. The actual URL is printed at
+startup.
+
+`Taskfile.yml` provides `build`, `dev`, `serve`, `test`, `analyze`, `format` and
+`check`. Visual tools:
+
+```powershell
+dart run tool/render_preview.dart
+dart run tool/seed_sheet.dart
+```
+
+### 13.2 Entry point
+
+`web/main.dart` finds `#screen`, casts it to `HTMLCanvasElement`, constructs
+`SniperApp` and starts the loop. `web/index.html` loads `main.dart.js` with
+`defer`, applies the cabinet, scanline and vignette styling, and documents the
+controls.
+
+### 13.3 URL parameters
+
+| Parameter | Effect |
+| --- | --- |
+| `seed` | Base seed, modulo 100000. |
+| `autostart` | `1` starts a match immediately. |
+| `cpu` | `1` selects CPU mode. |
+| `warp` | Simulates N seconds of fixed steps before the first frame. |
+| `debug` | `1` enables the debug overlay. |
+| `mute` | `1` starts muted. |
+
+`warp` is intended for screenshots, demos and smoke tests. It advances the real
+simulation, including AI decisions.
+
+## 14. Testing and QA
+
+### 14.1 Automated suite
+
+Run `dart test`. The suite contains 66 tests:
+
+| File | Coverage |
+| --- | --- |
+| `test/rng_test.dart` | Determinism, bounds, zero-seed remap, distributions. |
+| `test/procgen_test.dart` | 400 seeds: determinism, borders, symmetry, spawn clearance, cover, connectivity, no opening LOS. |
+| `test/los_test.dart` | Open rays, blockers, border blockers, zero-length rays. |
+| `test/collision_test.dart` | Circle/tile overlap, clipping, sliding, boundary handling. |
+| `test/pathfinding_test.dart` | Corridors, walled-off goals, no diagonal corner cutting, distance. |
+| `test/match_test.dart` | Intro lock, movement speed, reload cadence, aim assist, wall hits, kills, draws, first-to-three, arena bounds, scripted determinism. |
+| `test/ai_test.dart` | Reaction fire, dead handling, wall pathing, kill integration, no solid penetration. |
+| `test/game_test.dart` | Title, mode select, start, pause, reseed, rematch from results, input edge merge, debug/mute. |
+| `test/render_test.dart` | Framebuffer primitives, Bayer coverage, sprites, font metrics, render smoke tests for title/play/pause/results/debug. |
+| `test/soak_test.dart` | 8 AI-vs-AI matches with per-tick validity checks; deterministic AI replay. |
+
+### 14.2 Invariants asserted by tests
+
+- Same seed produces identical tiles, spawns, decor count and layout seed.
+- Layouts are horizontally symmetric.
+- Spawn rooms are clear 3x3.
+- Spawns are connected by a walkable route.
+- Spawns never share a clear line of sight.
+- Soldiers never end a tick inside solid tiles.
+- One hit yields exactly one kill event and one round point.
+- Reload timing is exact at 60 Hz.
+- Draws do not change score.
+- Match ends exactly at three wins.
+- Browser build compiles.
+
+### 14.3 Visual verification
+
+`tool/render_preview.dart` renders six representative frames to PNG:
+title, action, pause, debug, round over and results. `tool/seed_sheet.dart`
+renders an eight-seed contact sheet for checking procedural variety. Both use a
+minimal in-tree PNG writer and nearest-neighbour scaling.
+
+The browser build is verified by:
+
+```powershell
+dart compile js -O2 -o web/main.dart.js web/main.dart
+dart run tool/serve.dart 8090
+```
+
+and headless Chrome screenshots of:
+
+```
+/?seed=60117
+/?autostart=1&cpu=1&seed=4242&warp=2
+/?autostart=1&cpu=1&seed=4242&warp=8
+```
+
+The captured images confirm canvas upload, palette conversion, layout, HUD,
+preselected mode and simulated round progression.
+
+### 14.4 Manual test checklist
+
+1. Title shows a preview, selected mode and a five-digit seed.
+2. Pressing 1/2 moves the selection marker.
+3. Enter starts; Round 1 intro plays; FIGHT appears; movement unlocks.
+4. P1 and P2 move in eight directions at equal speed.
+5. Firing shows a muzzle flash, bullet trail, reload bar and reload blip.
+6. A clear hit produces blood, a corpse and a score pip.
+7. Rounds regenerate a different arena with a different HUD seed.
+8. Round clock reaches zero and records a draw.
+9. First to three shows the results panel; Enter rematches with a new seed.
+10. Esc pauses; R restarts; Esc resumes.
+11. F1 shows grid, LOS and timers; F1 hides them.
+12. M mutes; audio unlocks on the first keypress and never throws.
+13. Browser resize keeps a square, crisp, centred game.
+14. CPU mode advances, takes cover and can win against an idle player.
+
+## 15. Tuning constants
+
+| Constant | Value |
+| --- | --- |
+| Screen | 128x128 |
+| HUD | 16 |
+| Tile | 8 |
+| Arena tiles | 16x14 |
+| Fixed tick | 1/60 s |
+| Max steps/frame | 5 |
+| Player speed | 31 px/s |
+| Player radius | 2.5 px |
+| Bullet speed | 150 px/s |
+| Bullet radius | 1.1 px |
+| Bullet life | 1.4 s |
+| Bullet substep | <= 1.1 px |
+| Hit radius | 3.0 px |
+| Reload | 1.5 s |
+| Muzzle flash | 0.09 s |
+| Aim assist cone | 0.34 rad |
+| Round time | 75 s |
+| Rounds to win | 3 |
+| Intro | 1.5 s |
+| Round-over | 2.2 s |
+| Round-over overlay delay | 0.55 s |
+| AI reaction | 0.32 s |
+| AI think | 0.18 s + up to 0.12 s |
+| AI aim jitter | 0.012 rad |
+| AI fire range | < 110 px |
+| AI hide search | 6 tiles |
+| AI engage search | 6 tiles |
+| Particle cap | 320 |
+
+## 16. Performance requirements
+
+- Simulation and rendering MUST sustain 60 fps on a desktop browser for the
+  128x128 framebuffer.
+- The renderer MUST touch at most 16,384 indexed pixels plus a 65,536-byte RGBA
+  upload per frame.
+- BFS pathfinding is bounded by 224 tiles and runs only on AI think ticks.
+- Memory is bounded: one framebuffer, one ImageData, at most 320 particles, a
+  handful of bullets and two soldiers.
+
+## 17. Known limitations
+
+- Local keyboard only; no gamepad, mouse aim, touch or mobile controls.
+- No online play, lobby, matchmaking or rollback.
+- No destructible cover, grenades, health bars or melee.
+- Arena symmetry is horizontal mirror only. Cover layouts are fair but
+  structurally similar between rounds.
+- Fixed 16x14 arena, no scrolling or multi-screen maps.
+- Soldiers do not collide with each other.
+- No persistent statistics, replays or seed-sharing UI.
+- AI has a single difficulty profile.
+- The dev server is loopback-only and not intended as a production web server.
+- Five-digit HUD seeds are a display convenience; the full seed is in debug.
+- No music; sound effects only.
+- The camera is an oblique 3/4 overhead view, not a true rotated-diamond
+  isometric projection. This preserves the axis-aligned collision grid and
+  two-player aim readability at 128x128.
+
+## 18. Future work
+
+- Gamepad and mouse aim; optional 16-direction or analog aim.
+- Online duels with deterministic lockstep and rollback.
+- Destructible cover and grenades.
+- Campaign progression, arena themes and weather.
+- Native PICO-8 cart export or TIC-80 port.
+- Replay recording, seed entry and shareable match codes.
+- Accessibility: colour-blind palettes, remappable keys, reduced shake.
+- AI difficulty tiers and personality profiles.
+- Music and richer sound design.
+
+## 19. Change log
+
+### 0.2.0 - 2026-12-04
+
+- Visual upgrade. Larger 9x10 soldier bodies with helmet brims, glints, vests
+  and backpacks; procedural legs and boots; 2px multi-segment rifles with stock,
+  hand and muzzle flash.
+- Depth-sorted cover, trees and soldiers. Merged vertical wall runs, grey stone
+  ruin walls, low blue perimeter walls, base shadows and rubble.
+- Large 10x9 boulders and 15x19 red-trunk trees.
+- New battlefield decor: craters, bones, debris and tracks.
+- Fourth central-ruin style: rectangular compound with a central gate and
+  boulder.
+- Reduced tree, rock and ground-stipple density for readability.
+- Thin growing reload indicator replaces the heavy floating bar.
+- Eight-seed contact sheet visual tool.
+- 66 automated tests still passing.
+
+### 0.1.0 - 2026-12-04
+
+- Initial implementation.
+- Pure Dart simulation, procedural mirrored arenas, CPU AI.
+- PICO-8 style indexed renderer, bitmap font, sprite art.
+- Browser host with fixed-step loop, keyboard, Web Audio, CRT shell.
+- 66 automated tests plus headless browser verification.
+- README, SPEC, preview renderer and dev server.

@@ -1,0 +1,211 @@
+# SNIPER
+
+A PICO-8 style two-player cover shooter written in Dart. Two soldiers, blue and
+red, duel across a procedurally generated, mirrored arena of yellow dithered
+ground and blocky cover. One hit ends a round. The rifle takes 1.5 seconds to
+reload, and that gap is the game: move, peek, hide, repeat.
+
+![SNIPER title screen](docs/title.png)
+
+## Features
+
+- Fixed 128x128 framebuffer, original 16-colour PICO-8 palette, 3x5 bitmap
+  font, nearest-neighbour upscaling and a subtle CRT shell.
+- Local two-player (shared keyboard) and a cover-aware CPU opponent.
+- One-hit-kill rounds, first to three, 75-second round clock.
+- Procedural arenas every round: mirrored layouts, guaranteed cover near both
+  spawns, no opening line of sight, connected walking routes.
+- Hand-drawn 9x10 soldier bodies with helmet brims, glints, vests, backpacks,
+  procedural legs and boots, and a multi-segment rifle with a visible hand.
+- Depth-sorted stone ruins, low perimeter walls, boulders and red-trunk trees,
+  plus craters, bones, debris and track marks on the ground.
+- Seeded determinism: the same seed and input log replay the same match.
+- Generated chiptune sound effects. No runtime audio or image assets are shipped.
+- Debug overlay (F1) with tile grid, collision-safe positions, reload timers and
+  line of sight.
+
+![SNIPER gameplay](docs/gameplay.png)
+
+![Round result](docs/round_over.png)
+
+Eight seeded arenas, showing the current stone-and-yellow art direction:
+
+![Eight seeded arenas](docs/arenas.png)
+
+## Requirements
+
+- Dart SDK 3.14 or newer.
+- A modern browser with Canvas 2D and Web Audio (Chrome, Edge, Firefox, Safari).
+
+## Quick start
+
+```powershell
+dart pub get
+dart compile js -O2 -o web/main.dart.js web/main.dart
+dart run tool/serve.dart
+```
+
+Open the URL printed by the server. It starts at <http://localhost:8080/> and
+automatically tries the next port when 8080 is busy. Passing an explicit port
+(e.g. `dart run tool/serve.dart 8090`) disables the fallback.
+
+If [Task](https://taskfile.dev/) is installed, `task dev` builds once and starts
+the server.
+
+## Controls
+
+| Action | Player 1 (blue) | Player 2 (red) |
+| --- | --- | --- |
+| Move / aim | Arrow keys | W A S D |
+| Fire | Z or X | Space |
+| Start / rematch | Enter (Z and Space also work in menus) | |
+| Two players | 1 | |
+| Versus CPU | 2 | |
+| New map / restart | R | |
+| Pause | Esc or P | |
+| Debug overlay | F1 | |
+| Mute | M | |
+
+Movement is eight-directional and the rifle faces the last movement direction.
+A shot snaps to the opponent when they are within a narrow cone and line of
+sight is clear, so keyboard duels stay about cover and timing rather than pixel
+alignment.
+
+## Rules
+
+- Blue spawns on the left, red on the right. The arena is mirrored for fairness.
+- One bullet hit ends the round. The first soldier to win three rounds wins the
+  match.
+- Each rifle holds one round. Reload takes 1.5 seconds; holding fire fires again
+  automatically when the rifle is ready.
+- Rocks, ruined walls and trees block movement, bullets and line of sight.
+- If 75 seconds pass without a hit, the round is a draw and a new arena is
+  generated.
+- A new procedurally generated arena is built for every round.
+
+## Project layout
+
+```
+lib/
+  src/
+    app/game.dart             app screens and input routing
+    core/                     pure Dart simulation (no browser imports)
+      ai.dart                 cover-aware CPU
+      bullet.dart             projectile state
+      collision.dart          circle/tile collision and sliding
+      config.dart             tuning constants
+      events.dart             simulation-to-presentation events
+      level.dart              Tile enum and Level model
+      los.dart                sampled line-of-sight checks
+      match.dart              rounds, bullets, scoring, state machine
+      palette.dart            PICO-8 palette
+      particle.dart           cosmetic particles
+      pathfinding.dart        deterministic BFS
+      player_input.dart       per-tick intent
+      procgen.dart            mirrored arena generator
+      rng.dart                xorshift32
+      soldier.dart            combatant state
+      vec.dart                2D vector
+    input/input_state.dart    held controls plus one-shot actions
+    render/
+      framebuffer.dart        indexed 128x128 buffer and primitives
+      font.dart               hand-authored 3x5 font
+      scene_renderer.dart     world, HUD, overlays, debug view
+      sprite.dart             sprite parser and blitter data
+      sprites.dart            soldier, tree and rock art
+    web/
+      app.dart                fixed-step loop, URL hooks
+      audio.dart              Web Audio oscillator SFX
+      canvas_view.dart        indexed buffer to RGBA canvas
+      web_input.dart          keyboard bindings
+web/
+  index.html                  page shell, CRT styling
+  main.dart                   entry point
+test/                         unit, simulation and soak tests
+tool/
+  serve.dart                  local static server
+  render_preview.dart         offline PNG frames for visual checks
+  seed_sheet.dart             eight-seed arena contact sheet
+docs/                         screenshots
+```
+
+## Development
+
+```powershell
+dart format lib test tool web
+dart analyze
+dart test
+```
+
+Build the web bundle and serve it:
+
+```powershell
+dart compile js -O2 -o web/main.dart.js web/main.dart
+dart run tool/serve.dart
+```
+
+Regenerate representative PNG frames and an eight-seed contact sheet
+(written to `build/preview/`):
+
+```powershell
+dart run tool/render_preview.dart
+dart run tool/seed_sheet.dart
+```
+
+### URL hooks
+
+Useful for demos, screenshots and bug reproduction:
+
+| Query | Effect |
+| --- | --- |
+| `?seed=60117` | Use a fixed seed for the preview and round one. |
+| `?autostart=1` | Skip the title screen. |
+| `?cpu=1` | Use the CPU opponent. |
+| `?warp=3` | Simulate three seconds before the first rendered frame. |
+| `?debug=1` | Start with the debug overlay. |
+| `?mute=1` | Start muted. |
+
+Example:
+
+```
+http://localhost:8080/?autostart=1&cpu=1&seed=4242&warp=3&debug=1
+```
+
+## Testing
+
+`dart test` runs 66 tests covering:
+
+- deterministic RNG and seeded arena generation, including 400 generated seeds
+  with symmetry, connectivity, cover and opening-sightline invariants;
+- line of sight, collision, sliding, pathfinding and arena boundaries;
+- reload timing, aim assist, bullet impacts, round flow, draws and match end;
+- AI reactions, cover seeking, collision safety and AI-versus-AI soak runs;
+- framebuffer primitives, font metrics, sprite blitting and full-frame render
+  smoke tests for every screen;
+- deterministic replay of scripted and AI-driven matches.
+
+The browser build is also smoke-tested by compiling with `dart compile js` and
+capturing headless Chrome screenshots of the title, gameplay and round flow.
+
+## Technical notes
+
+- The simulation runs at a fixed 60 Hz with an accumulator; rendering is capped
+  at five simulation steps per animation frame.
+- All gameplay lives in `lib/src/core/` and has no browser dependency. The web
+  layer only supplies input, audio, and a 128x128 RGBA canvas upload.
+- The camera is an oblique 3/4 overhead view, like the reference, not a true
+  rotated-diamond isometric projection. That keeps the 16x14 collision grid,
+  aiming and two-player readability intact while walls and characters provide
+  the depth.
+- Art is encoded as palette-indexed ASCII sprites and procedural tile drawing.
+  Walls, rocks, trees and soldiers are depth-sorted by their base Y; reload
+  indicators are drawn as a separate UI pass. Audio is synthesized with short
+  oscillator envelopes.
+- Seeds are shown in the HUD (five digits) and the title screen. The debug
+  overlay shows the full arena seed for every round.
+
+## Credits
+
+Inspired by Sensible Software's *Cannon Fodder* and the PICO-8 fantasy console
+by Lexaloffle. All code, sprite art, font glyphs and sound design in this
+project are original and generated in-tree.

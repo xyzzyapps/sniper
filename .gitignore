@@ -1,0 +1,16 @@
+# Dart
+.dart_tool/
+.packages
+build/
+
+# Compiled web output
+web/main.dart.js
+web/main.dart.js.deps
+web/main.dart.js.map
+
+# Editor / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

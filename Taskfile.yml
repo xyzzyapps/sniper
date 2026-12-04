@@ -1,0 +1,40 @@
+version: '3'
+
+tasks:
+  build:
+    desc: Compile the game to web/main.dart.js
+    cmds:
+      - dart compile js -O2 -o web/main.dart.js web/main.dart
+
+  dev:
+    desc: Build once and serve on http://localhost:8080
+    cmds:
+      - dart compile js -O1 -o web/main.dart.js web/main.dart
+      - dart run tool/serve.dart
+
+  serve:
+    desc: Serve the existing web/ build
+    cmds:
+      - dart run tool/serve.dart
+
+  test:
+    desc: Run all unit and simulation tests
+    cmds:
+      - dart test
+
+  analyze:
+    desc: Static analysis
+    cmds:
+      - dart analyze
+
+  format:
+    desc: Format Dart sources
+    cmds:
+      - dart format lib test tool web
+
+  check:
+    desc: Format check, analyze and test
+    cmds:
+      - dart format --output=none --set-exit-if-changed lib test tool web
+      - dart analyze
+      - dart test
