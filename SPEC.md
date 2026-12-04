@@ -1,6 +1,6 @@
 # SNIPER - Software Requirements and Architecture Specification
 
-Version: 0.2.0  
+Version: 0.3.0  
 Status: implemented and verified  
 Date: 2026-12-04  
 Audience: maintainers and future implementation agents
@@ -22,8 +22,11 @@ is deliberately longer than a movement burst, so the core loop is:
 3. Use the reload window to move behind cover.
 4. Reposition while the opponent reloads.
 
-The game is implemented in Dart. The simulation and renderer are pure Dart; a
+The game is implemented in Dart. The simulation and renderers are pure Dart; a
 thin browser host supplies keyboard input, Web Audio and a 128x128 canvas.
+
+Two cameras render the same simulation: a true isometric diamond diorama
+(default) and an oblique 3/4 overhead view. `V` switches between them.
 
 ## 2. Goals and non-goals
 
@@ -228,6 +231,21 @@ colour as rounds are won.
 In CPU mode the CPU MUST control player 2 and follow the behaviour in section 9.
 It MUST use the same movement, reload, bullet and cover rules as the player.
 
+### FR-19 Camera modes
+
+- The default camera MUST be isometric.
+- `V` MUST toggle between the isometric and oblique cameras at any time.
+- The simulation, collision, aiming and AI MUST be identical in both cameras.
+- The title MUST show the active camera as `ISO` or `3Q`.
+- The debug overlay MUST show the active camera.
+- URL parameters MAY select the starting camera (`view=iso`, `view=3q`,
+  `iso=0`, `iso=1`).
+- The isometric renderer MUST project the same world coordinates into a diamond
+  and MUST depth-sort by world `x + y`.
+- Both cameras MUST keep both soldiers locatable: the isometric camera uses
+  small team-coloured markers above living soldiers, and both cameras draw
+  reload indicators in a late UI pass.
+
 ## 5. Display and palette
 
 ### 5.1 Display contract
@@ -286,11 +304,27 @@ The game MUST NOT use colours outside this palette in the framebuffer.
   poses, and an 11.5px multi-segment rifle with brown stock, hand and muzzle
   flash. A 7x1 reload line appears above the head while reloading; ready shows
   the full player-coloured line.
-- Walls, rocks, trees and soldiers are depth-sorted by base Y. Reload indicators
-  render in a late UI pass.
-- The camera is an oblique 3/4 overhead view, not a rotated-diamond isometric
-  projection. The 16x14 collision grid stays axis-aligned, preserving aim and
-  two-player readability while tall cover and shadows provide the depth.
+- In the oblique camera, walls, rocks, trees and soldiers are depth-sorted by
+  base Y. Reload indicators render in a late UI pass.
+- In the isometric camera, the same art is drawn as billboards on a diamond
+  ground with extruded blocks. The isometric camera adds small team-coloured
+  markers above living soldiers so occlusion does not lose them.
+
+### 5.4 Camera modes
+
+| Mode | Projection | Sorting | Default |
+| --- | --- | --- | --- |
+| Isometric | `sx = 62 + (x - y) * 0.5`, `sy = 32 + (x + y) * 0.34 - z` | world `x + y` | yes |
+| Oblique | `sx = x`, `sy = 16 + y - z` | base Y | no |
+
+- The isometric ground is a 120x82 diamond centred in the playfield; the
+  remaining corners are a sparse dark-blue starfield.
+- Isometric wall blocks extrude upward: tall ruins 6px, perimeter rim 3px,
+  boulders 3px. Vertical wall runs are drawn as per-tile blocks and naturally
+  merge into a continuous top surface.
+- Trees are scaled to 0.8 (12x15) in isometric so the field stays readable.
+- Both cameras share the same HUD, overlays, sprites, palette and simulation.
+- `V` toggles the camera. The title shows `ISO` or `3Q`.
 
 ## 6. Architecture
 
@@ -355,11 +389,12 @@ The game MUST NOT use colours outside this palette in the framebuffer.
 | `core/ai.dart` | Cover-aware CPU controller. |
 | `input/input_state.dart` | Held controls plus one-shot menu actions. |
 | `app/game.dart` | Title/playing/paused/results screens, mode, seed. |
-| `render/framebuffer.dart` | Indexed buffer, primitives, Bayer/checker dither. |
+| `render/framebuffer.dart` | Indexed buffer, primitives, polygon fill, Bayer/checker dither. |
 | `render/sprite.dart` | Sprite parser and transparent pixel model. |
 | `render/sprites.dart` | Soldier, tree and rock pixel art, player remaps. |
 | `render/font.dart` | 3x5 glyph data and text layout helpers. |
-| `render/scene_renderer.dart` | Terrain, cover, entities, HUD, overlays, debug. |
+| `render/isometric_world.dart` | Isometric projection, diamond terrain, extruded blocks, billboards. |
+| `render/scene_renderer.dart` | Camera selection, HUD, overlays, debug. |
 | `web/app.dart` | Browser loop, URL hooks, audio unlock. |
 | `web/canvas_view.dart` | Framebuffer to RGBA `ImageData`. |
 | `web/web_input.dart` | Physical key codes to `InputState`. |
@@ -375,6 +410,7 @@ title --Enter--> playing <----> paused
                     |              |
                     |              +--Esc/Enter--> playing
                     |              +--R--> playing (new seed)
+                    |              +--V--> toggle isometric/oblique
                     |
                     +--matchOver--> results --Enter/Space/Z/R--> playing
 ```
@@ -528,12 +564,13 @@ multiplicative mixing. Retries therefore produce unrelated candidates.
    - gate posts;
    - rectangular compound with side walls, top/bottom walls, a central gate and
      a mirrored boulder. The compound is only used when the spawn row leaves
-     three tiles of clearance above and below.
+     two tiles of clearance above and below.
    The spawn row is always blocked on the centre-left, guaranteeing no opening
    sightline.
-5. Place 4..6 rock clusters per half at x 1..6, y 1..12. Shapes: 1x1, 2x1,
+5. Place 3..5 rock clusters per half at x 1..6, y 1..12. Shapes: 1x1, 2x1,
    1x2, and a three-tile corner. Mirror each tile to the right half.
-6. Place 1..2 trees per half at x 1..6, y 2..11, mirrored.
+6. Place one tree per half, with a 30 percent chance of a second, at x 1..6,
+   y 2..11, mirrored.
 7. Clear a 3x3 floor area around both spawn tiles. This overrides cover but
    never the border.
 8. Scatter 26 decor attempts on floor tiles, avoiding both 3x3 spawn rooms.
@@ -634,18 +671,34 @@ cover-adjacent.
 ### 10.1 Pipeline
 
 1. Clear framebuffer to black.
-2. Draw terrain: yellow overscan rectangle, interior stipple, decor, floor edge.
-3. Build a drawable list containing every wall and rock tile, every tree and
-   every soldier. Key each entry by base Y, type order (cover 0, tree 1, soldier
-   2) and x position.
-4. Sort ascending by base Y, then type order, then x, and draw.
-5. Draw soldier reload indicators in a late UI pass.
-6. Draw bullets with trails.
-7. Draw particles.
-8. Draw HUD (match screens only).
-9. Draw phase/screen overlays.
-10. Draw debug overlay if enabled.
-11. `CanvasView` expands indices to RGBA and uploads.
+2. Select the camera from `Game.camera`.
+
+Isometric branch:
+
+1. Fill the playfield with black and a sparse hashed dark-blue starfield.
+2. Draw the offset arena shadow and the yellow ground diamond.
+3. Stipple the ground by inverse-projecting screen pixels into world pixels.
+4. Draw decor at projected positions.
+5. Build a drawable list of wall blocks, rocks, trees and soldiers keyed by
+   world `x + y`, then type order (cover 0, tree 1, soldier 2), then x.
+6. Sort and draw the blocks/billboards.
+7. Draw reload indicators and team markers in a late UI pass.
+8. Draw bullets and particles at projected positions.
+
+Oblique branch:
+
+1. Draw the yellow overscan rectangle, interior stipple, decor and floor edge.
+2. Build a drawable list of walls, rocks, trees and soldiers keyed by base Y.
+3. Sort and draw the world.
+4. Draw reload indicators in a late UI pass.
+5. Draw bullets and particles.
+
+Both branches:
+
+1. Draw HUD (match screens only).
+2. Draw phase/screen overlays.
+3. Draw the debug overlay if enabled.
+4. `CanvasView` expands indices to RGBA and uploads.
 
 ### 10.2 Framebuffer primitives
 
@@ -765,6 +818,43 @@ Match shake starts at 2.4 on fire, 4.0 on kill and 0.8 on wall impact, decaying
 at 12 px/s. Renderer applies integer `sin/cos` offsets to terrain, cover,
 entities, bullets and particles. HUD and overlays do not shake.
 
+### 10.10 Isometric camera
+
+Projection constants in `render/isometric_world.dart`:
+
+```
+scaleX = 0.5
+scaleY = 0.34
+originX = 62
+originY = 32
+wallHeight = 6
+borderHeight = 3
+rockHeight = 3
+
+screenX = originX + (x - y) * scaleX + shakeX
+screenY = originY + (x + y) * scaleY - z + shakeY
+```
+
+- The 128x112 arena becomes a 120x82 diamond. The empty corners contain a
+  sparse hashed dark-blue starfield.
+- Ground: fill the four projected corners with yellow, then inverse-project each
+  screen pixel to sample the world stipple hash. Draw a 1px dark edge.
+- Decor: project the decor position and draw a small flattened mark.
+- Wall blocks: each tile draws a ground shadow, a south face (dark grey), an east
+  face (dark blue) and a top diamond (dark grey) with a light top edge and a black
+  outline. Tall ruins extrude 6px with up to +/-0.7px variation; the perimeter
+  rim extrudes 3px. Faces get black brick seams, occasional loopholes, light
+  chips and moss. Boulders extrude 3px.
+- Billboards: trees are scaled to 0.8 (12x15) and soldiers are 9x10 body
+  billboards with legs, projected gun direction and muzzle flash. Shadows are
+  dithered ellipses at the projected feet.
+- Depth sorting uses world `x + y`, then type order (cover 0, tree 1, soldier 2),
+  then x. This produces correct occlusion for the south-facing camera.
+- Team markers: a 3x2 player-coloured triangle above each living soldier, drawn
+  after the world so occlusion does not hide the soldiers entirely.
+- The debug overlay projects the 8px tile grid to diagonals and draws the
+  projected LOS segment.
+
 ## 11. Input
 
 ### 11.1 Bindings
@@ -783,6 +873,7 @@ Physical `KeyboardEvent.code` values are used for layout independence.
 | Debug | F1 |
 | Mute | KeyM |
 | Reseed/restart | KeyR |
+| Camera view | KeyV |
 
 Game keys call `preventDefault`. Held keys clear on window blur. One-shot flags
 are recorded on the non-repeat keydown and cleared after sampling.
@@ -861,6 +952,8 @@ controls.
 | `warp` | Simulates N seconds of fixed steps before the first frame. |
 | `debug` | `1` enables the debug overlay. |
 | `mute` | `1` starts muted. |
+| `view` | `iso` or `3q` selects the starting camera. |
+| `iso` | `1` isometric, `0` oblique. |
 
 `warp` is intended for screenshots, demos and smoke tests. It advances the real
 simulation, including AI decisions.
@@ -869,7 +962,7 @@ simulation, including AI decisions.
 
 ### 14.1 Automated suite
 
-Run `dart test`. The suite contains 66 tests:
+Run `dart test`. The suite contains 69 tests:
 
 | File | Coverage |
 | --- | --- |
@@ -880,8 +973,8 @@ Run `dart test`. The suite contains 66 tests:
 | `test/pathfinding_test.dart` | Corridors, walled-off goals, no diagonal corner cutting, distance. |
 | `test/match_test.dart` | Intro lock, movement speed, reload cadence, aim assist, wall hits, kills, draws, first-to-three, arena bounds, scripted determinism. |
 | `test/ai_test.dart` | Reaction fire, dead handling, wall pathing, kill integration, no solid penetration. |
-| `test/game_test.dart` | Title, mode select, start, pause, reseed, rematch from results, input edge merge, debug/mute. |
-| `test/render_test.dart` | Framebuffer primitives, Bayer coverage, sprites, font metrics, render smoke tests for title/play/pause/results/debug. |
+| `test/game_test.dart` | Title, mode select, start, pause, reseed, rematch from results, input edge merge, debug/mute, camera toggle. |
+| `test/render_test.dart` | Framebuffer primitives, polygon fills, Bayer coverage, sprites, font metrics, render smoke tests for title/play/pause/results/debug and both cameras. |
 | `test/soak_test.dart` | 8 AI-vs-AI matches with per-tick validity checks; deterministic AI replay. |
 
 ### 14.2 Invariants asserted by tests
@@ -901,9 +994,11 @@ Run `dart test`. The suite contains 66 tests:
 ### 14.3 Visual verification
 
 `tool/render_preview.dart` renders six representative frames to PNG:
-title, action, pause, debug, round over and results. `tool/seed_sheet.dart`
-renders an eight-seed contact sheet for checking procedural variety. Both use a
-minimal in-tree PNG writer and nearest-neighbour scaling.
+title, action, pause, debug, round over and results. The default game camera is
+isometric; the tool can also be pointed at the oblique camera by setting
+`game.camera`. `tool/seed_sheet.dart` renders an eight-seed isometric contact
+sheet for checking procedural variety. Both use a minimal in-tree PNG writer and
+nearest-neighbour scaling.
 
 The browser build is verified by:
 
@@ -912,16 +1007,16 @@ dart compile js -O2 -o web/main.dart.js web/main.dart
 dart run tool/serve.dart 8090
 ```
 
-and headless Chrome screenshots of:
+Headless Chrome captures:
 
 ```
-/?seed=60117
-/?autostart=1&cpu=1&seed=4242&warp=2
-/?autostart=1&cpu=1&seed=4242&warp=8
+/?seed=60117&view=iso
+/?autostart=1&cpu=1&seed=4242&warp=2&view=iso
+/?autostart=1&cpu=1&seed=4242&warp=2&view=3q
 ```
 
-The captured images confirm canvas upload, palette conversion, layout, HUD,
-preselected mode and simulated round progression.
+The captured images confirm canvas upload, palette conversion, both camera
+projections, layout, HUD, preselected mode and simulated round progression.
 
 ### 14.4 Manual test checklist
 
@@ -937,8 +1032,9 @@ preselected mode and simulated round progression.
 10. Esc pauses; R restarts; Esc resumes.
 11. F1 shows grid, LOS and timers; F1 hides them.
 12. M mutes; audio unlocks on the first keypress and never throws.
-13. Browser resize keeps a square, crisp, centred game.
-14. CPU mode advances, takes cover and can win against an idle player.
+13. V switches cleanly between isometric and oblique; the title label updates.
+14. Browser resize keeps a square, crisp, centred game.
+15. CPU mode advances, takes cover and can win against an idle player.
 
 ## 15. Tuning constants
 
@@ -972,6 +1068,13 @@ preselected mode and simulated round progression.
 | AI hide search | 6 tiles |
 | AI engage search | 6 tiles |
 | Particle cap | 320 |
+| Iso scale X | 0.5 |
+| Iso scale Y | 0.34 |
+| Iso origin | 62, 32 |
+| Iso ruin height | 6 px |
+| Iso border height | 3 px |
+| Iso rock height | 3 px |
+| Iso tree scale | 0.8 |
 
 ## 16. Performance requirements
 
@@ -997,9 +1100,13 @@ preselected mode and simulated round progression.
 - The dev server is loopback-only and not intended as a production web server.
 - Five-digit HUD seeds are a display convenience; the full seed is in debug.
 - No music; sound effects only.
-- The camera is an oblique 3/4 overhead view, not a true rotated-diamond
-  isometric projection. This preserves the axis-aligned collision grid and
-  two-player aim readability at 128x128.
+- The isometric camera is a 0.34 y-scale diorama, not a strict 2:1 projection, so
+  the arena fills more of the square 128x128 screen. It leaves dark corners and
+  has no zoom or camera follow.
+- Occluded soldiers can still be hard to read; small team markers are the
+  mitigation.
+- Cover layouts are shared between the two cameras; the isometric view makes
+  vertical walls read much larger than the oblique view.
 
 ## 18. Future work
 
@@ -1014,6 +1121,21 @@ preselected mode and simulated round progression.
 - Music and richer sound design.
 
 ## 19. Change log
+
+### 0.3.0 - 2026-12-04
+
+- Added a true isometric camera and made it the default.
+- `V` toggles isometric and oblique; URL parameters `view` and `iso` select the
+  starting camera.
+- `render/isometric_world.dart`: diamond ground with inverse-projected stipple,
+  projected stone blocks with seams, loopholes and moss, billboard trees and
+  soldiers, depth sorting by world `x + y`, team markers and a sparse starfield
+  background.
+- Added `Framebuffer.fillPolygon` for diamond and face fills.
+- Lower isometric wall heights (6px ruins, 3px rim), scaled trees and fewer
+  clusters/trees for readability.
+- Title and debug overlay show `ISO` / `3Q`.
+- 69 automated tests, including polygon fill and both-camera render smoke tests.
 
 ### 0.2.0 - 2026-12-04
 

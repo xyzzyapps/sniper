@@ -35,6 +35,7 @@ class WebInput {
     'KeyP',
     'KeyM',
     'KeyR',
+    'KeyV',
     'Enter',
     'NumpadEnter',
     'Digit1',
@@ -78,6 +79,7 @@ class WebInput {
       debugPressed: _pressed.contains('F1'),
       mutePressed: _pressed.contains('KeyM'),
       reseedPressed: _pressed.contains('KeyR'),
+      viewPressed: _pressed.contains('KeyV'),
     );
     _pressed.clear();
     return state;

@@ -64,7 +64,7 @@ abstract final class LevelGenerator {
     _buildCentralRuin(tiles, rng, spawnRow);
 
     // Mirrored rock clusters on the left half.
-    final int clusterCount = 4 + rng.range(0, 3); // 4..6 per half
+    final int clusterCount = 3 + rng.range(0, 3); // 3..5 per half
     for (int i = 0; i < clusterCount; i++) {
       final int tx = 1 + rng.range(0, 6); // 1..6
       final int ty = 1 + rng.range(0, height - 2); // 1..12
@@ -73,7 +73,7 @@ abstract final class LevelGenerator {
     }
 
     // A few trees, mirrored.
-    final int treeCount = 1 + rng.range(0, 2);
+    final int treeCount = 1 + (rng.chance(0.3) ? 1 : 0);
     for (int i = 0; i < treeCount; i++) {
       final int tx = 1 + rng.range(0, 6);
       final int ty = 2 + rng.range(0, height - 4);
@@ -102,8 +102,8 @@ abstract final class LevelGenerator {
   /// symmetric gate around the middle of the arena.
   static void _buildCentralRuin(List<int> tiles, Rng rng, int row) {
     int style = rng.range(0, 4);
-    if (style == 3 && (row < 5 || row > 8)) {
-      // The compound needs three rows of clearance above and below.
+    if (style == 3 && (row < 4 || row > 9)) {
+      // The compound needs two rows of clearance above and below.
       style = 1;
     }
     final List<Vec2> cells = <Vec2>[];
@@ -136,12 +136,12 @@ abstract final class LevelGenerator {
         // Rectangular compound: side walls plus top and bottom walls, with a
         // central gate and boulder. This is the closest layout to the
         // reference ruin.
-        for (int dy = -2; dy <= 2; dy++) {
+        for (int dy = -1; dy <= 1; dy++) {
           cells.add(Vec2(5, (row + dy).toDouble()));
         }
         for (int dx = 5; dx <= 6; dx++) {
-          cells.add(Vec2(dx.toDouble(), (row - 3).toDouble()));
-          cells.add(Vec2(dx.toDouble(), (row + 3).toDouble()));
+          cells.add(Vec2(dx.toDouble(), (row - 2).toDouble()));
+          cells.add(Vec2(dx.toDouble(), (row + 2).toDouble()));
         }
     }
 

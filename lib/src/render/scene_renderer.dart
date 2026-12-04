@@ -12,6 +12,7 @@ import 'package:sniper/src/core/soldier.dart';
 import 'package:sniper/src/core/vec.dart';
 import 'package:sniper/src/render/font.dart';
 import 'package:sniper/src/render/framebuffer.dart';
+import 'package:sniper/src/render/isometric_world.dart';
 import 'package:sniper/src/render/sprite.dart';
 import 'package:sniper/src/render/sprites.dart';
 
@@ -23,9 +24,12 @@ class SceneRenderer {
   SceneRenderer({
     int width = GameConfig.screenWidth,
     int height = GameConfig.screenHeight,
-  }) : fb = Framebuffer(width, height);
+  }) : fb = Framebuffer(width, height) {
+    _iso = IsometricWorld(fb);
+  }
 
   final Framebuffer fb;
+  late final IsometricWorld _iso;
 
   static const int arenaTop = GameConfig.hudHeight;
 
@@ -52,6 +56,27 @@ class SceneRenderer {
   // ---------------------------------------------------------------------------
 
   void _renderMatch(Game game, Match match, double time) {
+    if (game.camera == CameraMode.isometric) {
+      _renderMatchIso(game, match, time);
+    } else {
+      _renderMatchOblique(game, match, time);
+    }
+  }
+
+  void _renderMatchIso(Game game, Match match, double time) {
+    final int ox = match.shake > 0.2
+        ? (math.sin(time * 91.0) * match.shake).round()
+        : 0;
+    final int oy = match.shake > 0.2
+        ? (math.cos(time * 73.0) * match.shake).round()
+        : 0;
+
+    _iso.drawMatch(match, shakeX: ox, shakeY: oy);
+    _drawHud(game, match);
+    _drawMatchOverlays(game, match, time);
+  }
+
+  void _renderMatchOblique(Game game, Match match, double time) {
     final int ox = match.shake > 0.2
         ? (math.sin(time * 91.0) * match.shake).round()
         : 0;
@@ -64,7 +89,10 @@ class SceneRenderer {
     _drawBullets(match, ox, oy);
     _drawParticles(match, ox, oy);
     _drawHud(game, match);
+    _drawMatchOverlays(game, match, time);
+  }
 
+  void _drawMatchOverlays(Game game, Match match, double time) {
     if (match.phase == MatchPhase.intro && game.screen == GameScreen.playing) {
       _drawRoundIntro(match);
     }
@@ -597,6 +625,14 @@ class SceneRenderer {
   // ---------------------------------------------------------------------------
 
   void _renderTitle(Game game, double time) {
+    if (game.camera == CameraMode.isometric) {
+      _renderTitleIso(game, time);
+    } else {
+      _renderTitleOblique(game, time);
+    }
+  }
+
+  void _renderTitleOblique(Game game, double time) {
     final Level level = game.preview;
     _drawTerrain(level, 0, 0);
 
@@ -606,6 +642,20 @@ class SceneRenderer {
     red.aim = (blue.pos - red.pos).normalized();
     _drawScene(level, <Soldier>[blue, red], 0, 0, drawBars: false);
 
+    _drawTitleChrome(game, time);
+  }
+
+  void _renderTitleIso(Game game, double time) {
+    final Level level = game.preview;
+    final Soldier blue = Soldier(player: 0, pos: level.spawnA, aim: Vec2.right);
+    final Soldier red = Soldier(player: 1, pos: level.spawnB, aim: Vec2.left);
+    blue.aim = (red.pos - blue.pos).normalized();
+    red.aim = (blue.pos - red.pos).normalized();
+    _iso.drawTitle(level, <Soldier>[blue, red]);
+    _drawTitleChrome(game, time);
+  }
+
+  void _drawTitleChrome(Game game, double time) {
     fb.bayer(
       0,
       0,
@@ -642,13 +692,14 @@ class SceneRenderer {
     );
     BitmapFont.drawCentered(
       fb,
-      'ARROWS+Z   WASD+SPACE',
+      'V VIEW  ARROWS+Z WASD+SPACE',
       101,
       PicoPalette.darkGrey,
     );
     BitmapFont.drawCentered(
       fb,
-      'SEED ${(game.seed % 100000).toString().padLeft(5, '0')}',
+      'SEED ${(game.seed % 100000).toString().padLeft(5, '0')}  '
+      '${game.camera == CameraMode.isometric ? 'ISO' : '3Q'}',
       111,
       PicoPalette.darkGrey,
     );
@@ -787,23 +838,27 @@ class SceneRenderer {
       return;
     }
 
-    for (int x = 8; x < 128; x += 8) {
-      fb.vline(x, arenaTop, 127, PicoPalette.darkBlue);
-    }
-    for (int y = arenaTop; y < 128; y += 8) {
-      fb.hline(0, 127, y, PicoPalette.darkBlue);
-    }
-
     final Soldier a = match.soldiers[0];
     final Soldier b = match.soldiers[1];
-    final bool clear = hasLineOfSight(match.level, a.pos, b.pos);
-    fb.line(
-      a.pos.x.round(),
-      arenaTop + a.pos.y.round(),
-      b.pos.x.round(),
-      arenaTop + b.pos.y.round(),
-      clear ? PicoPalette.green : PicoPalette.red,
-    );
+    if (game.camera == CameraMode.isometric) {
+      _iso.drawDebugGrid(match);
+    } else {
+      for (int x = 8; x < 128; x += 8) {
+        fb.vline(x, arenaTop, 127, PicoPalette.darkBlue);
+      }
+      for (int y = arenaTop; y < 128; y += 8) {
+        fb.hline(0, 127, y, PicoPalette.darkBlue);
+      }
+
+      final bool clear = hasLineOfSight(match.level, a.pos, b.pos);
+      fb.line(
+        a.pos.x.round(),
+        arenaTop + a.pos.y.round(),
+        b.pos.x.round(),
+        arenaTop + b.pos.y.round(),
+        clear ? PicoPalette.green : PicoPalette.red,
+      );
+    }
 
     fb.fillRect(0, arenaTop, 88, 38, PicoPalette.black);
     BitmapFont.draw(
@@ -836,7 +891,8 @@ class SceneRenderer {
     );
     BitmapFont.draw(
       fb,
-      'T ${time.toStringAsFixed(1)}',
+      'T ${time.toStringAsFixed(1)}  '
+      '${game.camera == CameraMode.isometric ? 'ISO' : '3Q'}',
       2,
       arenaTop + 26,
       PicoPalette.darkGrey,

@@ -5,6 +5,9 @@ red, duel across a procedurally generated, mirrored arena of yellow dithered
 ground and blocky cover. One hit ends a round. The rifle takes 1.5 seconds to
 reload, and that gap is the game: move, peek, hide, repeat.
 
+The default camera is a true isometric diorama with projected diamond tiles and
+extruded stone cover. Pressing `V` switches to the oblique 3/4 overhead view.
+
 ![SNIPER title screen](docs/title.png)
 
 ## Features
@@ -15,16 +18,23 @@ reload, and that gap is the game: move, peek, hide, repeat.
 - One-hit-kill rounds, first to three, 75-second round clock.
 - Procedural arenas every round: mirrored layouts, guaranteed cover near both
   spawns, no opening line of sight, connected walking routes.
+- Two camera modes: an isometric diorama (default, 0.5 x / 0.34 y projection)
+  and the oblique 3/4 overhead view, toggled with `V`.
 - Hand-drawn 9x10 soldier bodies with helmet brims, glints, vests, backpacks,
   procedural legs and boots, and a multi-segment rifle with a visible hand.
 - Depth-sorted stone ruins, low perimeter walls, boulders and red-trunk trees,
-  plus craters, bones, debris and track marks on the ground.
+  plus craters, bones, debris and track marks on the ground. In isometric mode,
+  team markers keep both soldiers locatable when cover occludes them.
 - Seeded determinism: the same seed and input log replay the same match.
 - Generated chiptune sound effects. No runtime audio or image assets are shipped.
 - Debug overlay (F1) with tile grid, collision-safe positions, reload timers and
   line of sight.
 
-![SNIPER gameplay](docs/gameplay.png)
+![SNIPER isometric gameplay](docs/gameplay.png)
+
+The same arena in the optional oblique 3/4 camera:
+
+![SNIPER oblique gameplay](docs/oblique.png)
 
 ![Round result](docs/round_over.png)
 
@@ -63,6 +73,7 @@ the server.
 | Versus CPU | 2 | |
 | New map / restart | R | |
 | Pause | Esc or P | |
+| Camera view | V | |
 | Debug overlay | F1 | |
 | Mute | M | |
 
@@ -110,7 +121,8 @@ lib/
     render/
       framebuffer.dart        indexed 128x128 buffer and primitives
       font.dart               hand-authored 3x5 font
-      scene_renderer.dart     world, HUD, overlays, debug view
+      isometric_world.dart    projected diamond world, blocks, billboards
+      scene_renderer.dart     camera selection, HUD, overlays, debug view
       sprite.dart             sprite parser and blitter data
       sprites.dart            soldier, tree and rock art
     web/
@@ -164,25 +176,28 @@ Useful for demos, screenshots and bug reproduction:
 | `?warp=3` | Simulate three seconds before the first rendered frame. |
 | `?debug=1` | Start with the debug overlay. |
 | `?mute=1` | Start muted. |
+| `?view=iso` | Start in the isometric camera (default). |
+| `?view=3q` | Start in the oblique 3/4 camera. |
+| `?iso=0` | Shorthand for the oblique camera. |
 
 Example:
 
 ```
-http://localhost:8080/?autostart=1&cpu=1&seed=4242&warp=3&debug=1
+http://localhost:8080/?autostart=1&cpu=1&seed=4242&warp=3&view=iso&debug=1
 ```
 
 ## Testing
 
-`dart test` runs 66 tests covering:
+`dart test` runs 69 tests covering:
 
 - deterministic RNG and seeded arena generation, including 400 generated seeds
   with symmetry, connectivity, cover and opening-sightline invariants;
 - line of sight, collision, sliding, pathfinding and arena boundaries;
 - reload timing, aim assist, bullet impacts, round flow, draws and match end;
 - AI reactions, cover seeking, collision safety and AI-versus-AI soak runs;
-- framebuffer primitives, font metrics, sprite blitting and full-frame render
-  smoke tests for every screen;
-- deterministic replay of scripted and AI-driven matches.
+- framebuffer primitives, polygon fills, font metrics, sprite blitting and
+  full-frame render smoke tests for every screen and both cameras;
+- camera toggle, deterministic replay of scripted and AI-driven matches.
 
 The browser build is also smoke-tested by compiling with `dart compile js` and
 capturing headless Chrome screenshots of the title, gameplay and round flow.
@@ -193,14 +208,15 @@ capturing headless Chrome screenshots of the title, gameplay and round flow.
   at five simulation steps per animation frame.
 - All gameplay lives in `lib/src/core/` and has no browser dependency. The web
   layer only supplies input, audio, and a 128x128 RGBA canvas upload.
-- The camera is an oblique 3/4 overhead view, like the reference, not a true
-  rotated-diamond isometric projection. That keeps the 16x14 collision grid,
-  aiming and two-player readability intact while walls and characters provide
-  the depth.
+- The isometric camera projects the same 16x14 collision grid into a diamond:
+  `screenX = 62 + (x - y) * 0.5`, `screenY = 32 + (x + y) * 0.34 - z`. Walls,
+  rocks, trees and soldiers are depth-sorted by world `x + y`. The oblique
+  camera is the original 1:1 screen projection with extruded wall runs. The
+  simulation is identical in both views.
+- In isometric mode, team markers and reload indicators are drawn in a late
+  screen-space pass so occluded soldiers remain locatable.
 - Art is encoded as palette-indexed ASCII sprites and procedural tile drawing.
-  Walls, rocks, trees and soldiers are depth-sorted by their base Y; reload
-  indicators are drawn as a separate UI pass. Audio is synthesized with short
-  oscillator envelopes.
+  Audio is synthesized with short oscillator envelopes.
 - Seeds are shown in the HUD (five digits) and the title screen. The debug
   overlay shows the full arena seed for every round.
 

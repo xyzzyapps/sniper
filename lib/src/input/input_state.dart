@@ -17,6 +17,7 @@ class InputState {
     this.debugPressed = false,
     this.mutePressed = false,
     this.reseedPressed = false,
+    this.viewPressed = false,
   });
 
   static const InputState empty = InputState();
@@ -33,6 +34,7 @@ class InputState {
   final bool debugPressed;
   final bool mutePressed;
   final bool reseedPressed;
+  final bool viewPressed;
 
   /// Combines pending edge-triggered actions from a previous frame with the
   /// current held state. Used when a frame contains no fixed simulation step.
@@ -48,6 +50,7 @@ class InputState {
     debugPressed: debugPressed || current.debugPressed,
     mutePressed: mutePressed || current.mutePressed,
     reseedPressed: reseedPressed || current.reseedPressed,
+    viewPressed: viewPressed || current.viewPressed,
   );
 
   /// Same held controls with every one-shot action cleared. Used for the

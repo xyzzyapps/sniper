@@ -40,6 +40,20 @@ void main() {
       expect(fb.pixels.where((int c) => c == 9).length, 8);
     });
 
+    test('polygon fill handles clipped diamonds', () {
+      final Framebuffer fb = Framebuffer(8, 8);
+      fb.fillPolygon(<int>[4, 8, 4, 0], <int>[0, 4, 8, 4], 7);
+      expect(fb.pget(4, 0), 7);
+      expect(fb.pget(4, 4), 7);
+      expect(fb.pget(4, 7), 7);
+      expect(fb.pget(0, 0), 0);
+      expect(fb.pixels.where((int c) => c == 7).length, greaterThan(20));
+
+      final Framebuffer clipped = Framebuffer(4, 4);
+      clipped.fillPolygon(<int>[-4, 8, 8, -4], <int>[-4, -4, 8, 8], 5);
+      expect(clipped.pixels.where((int c) => c == 5).length, 16);
+    });
+
     test('bayer dither respects coverage thresholds', () {
       final Framebuffer fb = Framebuffer(4, 4);
       fb.bayer(0, 0, 4, 4, 8, threshold: 8);
@@ -116,6 +130,22 @@ void main() {
       expect(colors.length, greaterThan(6));
       expect(colors, contains(PicoPalette.yellow));
       expect(colors, contains(PicoPalette.black));
+    });
+
+    test('renders both isometric and oblique cameras', () {
+      final Game game = Game(seed: 4242);
+      game.startMatch();
+      final SceneRenderer renderer = SceneRenderer();
+
+      game.camera = CameraMode.isometric;
+      renderer.render(game, 1);
+      expect(renderer.fb.pixels.toSet().length, greaterThan(8));
+      final List<int> isoPixels = List<int>.of(renderer.fb.pixels);
+
+      game.camera = CameraMode.oblique;
+      renderer.render(game, 1);
+      expect(renderer.fb.pixels.toSet().length, greaterThan(8));
+      expect(renderer.fb.pixels, isNot(equals(isoPixels)));
     });
 
     test('renders playing, paused, debug and results frames', () {

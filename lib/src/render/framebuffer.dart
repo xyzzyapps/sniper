@@ -155,6 +155,40 @@ class Framebuffer {
     }
   }
 
+  /// Scanline fill of a convex or concave simple polygon.
+  ///
+  /// The point lists must be the same length. Points outside the screen are
+  /// clipped by the span drawing.
+  void fillPolygon(List<int> xs, List<int> ys, int color) {
+    final int n = xs.length;
+    if (n < 3 || ys.length != n) return;
+
+    int minY = ys.reduce(math.min);
+    int maxY = ys.reduce(math.max);
+    minY = math.max(0, minY);
+    maxY = math.min(height - 1, maxY);
+
+    final List<double> nodes = <double>[];
+    for (int y = minY; y <= maxY; y++) {
+      nodes.clear();
+      for (int i = 0; i < n; i++) {
+        final int j = (i + 1) % n;
+        final int yi = ys[i];
+        final int yj = ys[j];
+        if ((yi <= y && yj > y) || (yj <= y && yi > y)) {
+          final double t = (y - yi) / (yj - yi);
+          nodes.add(xs[i] + t * (xs[j] - xs[i]));
+        }
+      }
+      nodes.sort();
+      for (int k = 0; k + 1 < nodes.length; k += 2) {
+        final int x0 = nodes[k].ceil();
+        final int x1 = nodes[k + 1].floor();
+        if (x0 <= x1) hline(x0, x1, y, color);
+      }
+    }
+  }
+
   /// Fills a checkerboard pattern. [step] of 2 gives a 50 percent dither.
   void checker(int x, int y, int w, int h, int color, {int step = 2}) {
     if (step <= 1) {

@@ -1,6 +1,6 @@
 # TODO - SNIPER
 
-Status: complete for v0.2.0
+Status: complete for v0.3.0
 
 ## Phase 1 - Scaffold
 - [x] Create Dart project metadata (`pubspec.yaml`, analysis options, gitignore)
@@ -41,7 +41,6 @@ Status: complete for v0.2.0
 - [x] Build script and dev server (`dart compile js`)
 - [x] Update `SPEC.md` and `README.md`
 - [x] Documentation screenshots in `docs/`
-- [ ] Commit (waiting for end-of-session signal)
 
 ## Phase 7 - Visual upgrade (Option A)
 - [x] Larger 9x10 body sprites with front/back/side poses, helmet glint, vest, backpack
@@ -56,17 +55,34 @@ Status: complete for v0.2.0
 - [x] Re-render previews, browser screenshots, update docs/SPEC/README
 - [x] Re-run format, analyze, test and JS build
 
-## Verification snapshot
-- Automated tests: 66 passing.
-- Web bundle: `dart compile js -O2 -o web/main.dart.js web/main.dart` succeeds.
-- Browser: headless Chrome screenshots verified title, gameplay, round progression and HUD with the new art.
-- Visual tools: `tool/render_preview.dart` and `tool/seed_sheet.dart` regenerate PNGs.
-- Dev server: `dart run tool/serve.dart` serves HTML and JS with no-cache headers.
+## Phase 8 - Isometric camera (Option B)
+- [x] `Framebuffer.fillPolygon` scanline fill
+- [x] Diamond ground, inverse-projected stipple, starfield corners
+- [x] Projected wall/rock blocks with faces, seams, loopholes, moss and damage
+- [x] Billboard trees, soldiers, effects and shadows
+- [x] Depth sorting by world `x + y`
+- [x] Team markers and late reload indicators
+- [x] Isometric debug grid and projected LOS
+- [x] Camera toggle with `V`; isometric default
+- [x] `view` / `iso` URL parameters and ISO/3Q title label
+- [x] Lower isometric wall heights and scaled trees
+- [x] Tests for polygon fill, camera toggle and both-camera rendering
+- [x] Re-render isometric previews, seed sheet and browser screenshots
+- [x] Update docs/SPEC/README
 
-## Future work (not in v0.2.0)
+## Verification snapshot
+- Automated tests: 69 passing.
+- Web bundle: `dart compile js -O2 -o web/main.dart.js web/main.dart` succeeds.
+- Browser: headless Chrome screenshots verified title, isometric gameplay, oblique gameplay and round flow.
+- Visual tools: `tool/render_preview.dart` and `tool/seed_sheet.dart` regenerate isometric PNGs.
+- Dev server: `dart run tool/serve.dart` serves HTML and JS with no-cache headers.
+- Commits: v0.2.0 at `5bc2c4e`; v0.3.0 is the current isometric release.
+
+## Future work
 - Gamepad, mouse aim and touch controls.
 - Online lockstep multiplayer.
 - Destructible cover, grenades and health variants.
 - Campaign progression and more arena themes.
 - Replay files, seed entry and shareable match codes.
 - Native PICO-8 cart export.
+- Isometric camera follow/zoom and diagonal-facing soldier sprites.

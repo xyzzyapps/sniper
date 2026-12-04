@@ -90,6 +90,15 @@ void main() {
       expect(heldOnly.debugPressed, isFalse);
     });
 
+    test('camera defaults to isometric and toggles with V', () {
+      final Game game = Game(seed: 12);
+      expect(game.camera, CameraMode.isometric);
+      game.update(GameConfig.fixedDt, const InputState(viewPressed: true));
+      expect(game.camera, CameraMode.oblique);
+      game.update(GameConfig.fixedDt, const InputState(viewPressed: true));
+      expect(game.camera, CameraMode.isometric);
+    });
+
     test('debug and mute toggles are edge triggered', () {
       final Game game = Game();
       expect(game.debug, isFalse);

@@ -48,6 +48,12 @@ class SniperApp {
     if (query['cpu'] == '1') game.mode = GameMode.vsCpu;
     if (query['debug'] == '1') game.debug = true;
     if (query['mute'] == '1') game.muted = true;
+    final String view = query['view'] ?? '';
+    if (view == '3q' || view == 'oblique' || query['iso'] == '0') {
+      game.camera = CameraMode.oblique;
+    } else if (view == 'iso' || view == 'isometric' || query['iso'] == '1') {
+      game.camera = CameraMode.isometric;
+    }
     if (query['autostart'] == '1') {
       game.startMatch();
       final int warpSeconds = int.tryParse(query['warp'] ?? '') ?? 0;

@@ -10,6 +10,8 @@ enum GameScreen { title, playing, paused, results }
 
 enum GameMode { twoPlayers, vsCpu }
 
+enum CameraMode { isometric, oblique }
+
 /// Top-level application state: menus, the active match and presentation flags.
 ///
 /// This class has no browser dependencies. The web shell only feeds it an
@@ -25,6 +27,7 @@ class Game {
 
   GameScreen screen = GameScreen.title;
   GameMode mode = GameMode.twoPlayers;
+  CameraMode camera = CameraMode.isometric;
 
   Match? _match;
   AiController? _ai;
@@ -75,6 +78,11 @@ class Game {
 
     if (input.debugPressed) debug = !debug;
     if (input.mutePressed) muted = !muted;
+    if (input.viewPressed) {
+      camera = camera == CameraMode.isometric
+          ? CameraMode.oblique
+          : CameraMode.isometric;
+    }
 
     switch (screen) {
       case GameScreen.title:
