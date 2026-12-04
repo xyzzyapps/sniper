@@ -3,15 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SNIPER - cover fire</title>
+  <title>SNIPER - a miniature pixel duel</title>
   <style>
     :root {
-      color-scheme: dark;
-      --ink: #c2c3c7;
-      --dim: #5f574f;
-      --yellow: #ffec27;
-      --blue: #1d2b53;
-      --black: #000000;
+      color-scheme: light;
+      --page: #f3ead8;
+      --page-deep: #e5d7bd;
+      --paper: #e4d8c1;
+      --ink: #2a2420;
+      --umber: #4a3a2e;
+      --warm: #776b5c;
+      --brick: #a8553f;
+      --olive: #68713f;
+      --straw: #d8b56a;
     }
 
     * { box-sizing: border-box; }
@@ -19,9 +23,8 @@
     html, body {
       margin: 0;
       min-height: 100%;
-      background:
-        radial-gradient(circle at 50% 35%, #151a2e 0%, #0a0a10 62%, #050507 100%);
-      color: var(--ink);
+      background: radial-gradient(circle at 50% 16%, #f9f2e5 0%, var(--page) 48%, var(--page-deep) 100%);
+      color: var(--umber);
       font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
       user-select: none;
     }
@@ -38,48 +41,26 @@
 
     .cabinet {
       position: relative;
-      width: min(88vmin, 640px);
-      aspect-ratio: 1 / 1;
-      padding: 10px;
-      background: #06060a;
-      border: 1px solid #2a2f45;
-      border-radius: 8px;
+      width: fit-content;
+      padding: 8px;
+      background: var(--paper);
+      border: 1px solid var(--umber);
+      border-radius: 3px;
       box-shadow:
-        0 0 0 1px #000,
-        0 24px 60px rgba(0, 0, 0, 0.75),
-        0 0 48px rgba(255, 236, 39, 0.05);
+        0 20px 44px rgba(74, 58, 46, 0.22),
+        0 2px 0 rgba(255, 255, 255, 0.55) inset;
     }
 
     canvas {
       display: block;
-      width: 100%;
-      height: 100%;
-      background: #000;
+      width: 512px;
+      height: 512px;
+      background: var(--page);
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       outline: none;
       cursor: crosshair;
-    }
-
-    .scanlines {
-      position: absolute;
-      inset: 10px;
-      pointer-events: none;
-      background: repeating-linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.22) 0,
-        rgba(0, 0, 0, 0.22) 1px,
-        rgba(0, 0, 0, 0) 1px,
-        rgba(0, 0, 0, 0) 3px
-      );
-      opacity: 0.5;
-    }
-
-    .vignette {
-      position: absolute;
-      inset: 10px;
-      pointer-events: none;
-      background: radial-gradient(circle at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.42) 100%);
+      border: 1px solid rgba(74, 58, 46, 0.22);
     }
 
     .caption {
@@ -88,47 +69,63 @@
       align-items: center;
       gap: 8px;
       text-align: center;
+      max-width: 680px;
     }
 
     .title {
       font-size: 12px;
-      letter-spacing: 0.32em;
+      letter-spacing: 0.3em;
       text-transform: uppercase;
-      color: var(--yellow);
+      color: var(--brick);
+    }
+
+    .subtitle {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--warm);
     }
 
     .controls {
       font-size: 11px;
-      letter-spacing: 0.08em;
-      line-height: 1.8;
-      color: var(--dim);
+      letter-spacing: 0.07em;
+      line-height: 1.9;
+      color: var(--warm);
       text-transform: uppercase;
     }
 
     .controls b {
       color: var(--ink);
-      font-weight: 500;
+      font-weight: 600;
     }
 
     .controls .sep {
-      color: #2f3446;
-      padding: 0 8px;
+      color: rgba(74, 58, 46, 0.35);
+      padding: 0 7px;
     }
 
-    @media (max-height: 640px) {
+    @media (min-width: 900px) and (min-height: 980px) {
+      canvas { width: 640px; height: 640px; }
+    }
+
+    @media (max-width: 620px), (max-height: 680px) {
+      canvas { width: 384px; height: 384px; }
+      body { padding: 12px; gap: 10px; }
       .caption { display: none; }
-      body { padding: 10px; }
+    }
+
+    @media (max-width: 440px) {
+      canvas { width: 256px; height: 256px; }
     }
   </style>
 </head>
 <body>
   <div class="cabinet">
     <canvas id="screen" width="128" height="128" aria-label="SNIPER game"></canvas>
-    <div class="scanlines"></div>
-    <div class="vignette"></div>
   </div>
   <div class="caption">
     <div class="title">Sniper :: cover fire</div>
+    <div class="subtitle">A tiny tactical diorama</div>
     <div class="controls">
       <b>P1</b> arrows + Z
       <span class="sep">/</span>

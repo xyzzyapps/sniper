@@ -1,6 +1,6 @@
 # SNIPER - Software Requirements and Architecture Specification
 
-Version: 0.3.0  
+Version: 0.4.0  
 Status: implemented and verified  
 Date: 2026-12-04  
 Audience: maintainers and future implementation agents
@@ -12,7 +12,7 @@ how it is built, and which invariants must not regress.
 
 ## 1. Product overview
 
-SNIPER is a PICO-8 style, two-player cover shooter. Blue and red soldiers duel
+SNIPER is a 128x128 miniature pixel-art, two-player cover shooter. Blue and red soldiers duel
 in a single-screen, procedurally generated arena. Each rifle holds one round
 and takes 1.5 seconds to reload. A single hit ends the round. The reload window
 is deliberately longer than a movement burst, so the core loop is:
@@ -25,17 +25,23 @@ is deliberately longer than a movement burst, so the core loop is:
 The game is implemented in Dart. The simulation and renderers are pure Dart; a
 thin browser host supplies keyboard input, Web Audio and a 128x128 canvas.
 
-Two cameras render the same simulation: a true isometric diamond diorama
-(default) and an oblique 3/4 overhead view. `V` switches between them.
+Two cameras render the same simulation: an isometric diamond diorama (default)
+and an oblique 3/4 overhead view. `V` switches between them.
+
+The art direction follows the MIT-licensed `diorama-pixel` skill by educlopez:
+a warm paper page, a small isometric place, muted natural material ramps, 8x8
+Bayer dithering on every large surface, procedural stone/grass texture, a ground
+edge that dissolves into the page, soft cast shadows and tiny posed people.
 
 ## 2. Goals and non-goals
 
 ### Goals
 
-- Reproduce the reference look: yellow dithered terrain, black brick cover,
-  tiny soldiers, green trees, chunky pixel text.
-- Obey PICO-8 display constraints: 128x128 internal resolution, fixed 16-colour
-  palette, nearest-neighbour upscaling, 3x5 bitmap font.
+- Reproduce the miniature diorama look: sage dithered grass, warm stone cover,
+  tiny soldiers, cluster-canopy trees, a warm paper page and chunky pixel text.
+- Keep the low-resolution constraint: 128x128 internal resolution, fixed
+  16-colour miniature palette, 8x8 Bayer dithering, nearest-neighbour upscaling,
+  3x5 bitmap font.
 - Deliver a complete duel loop: title, mode select, rounds, score, match end,
   rematch, pause.
 - Generate fair arenas every round, with cover and no opening sightline.
@@ -186,13 +192,13 @@ generated after the result screen.
 
 ### FR-14 HUD
 
-The top 16 pixels MUST contain a black strip with:
+The top 16 pixels MUST contain a paper strip with:
 
 - Player 1 label and three 3x3 score pips, left.
 - Player 2 label and three score pips, right.
 - Round number and round clock, centre.
 - Mode and five-digit seed, second line.
-- A dark blue divider on row 15.
+- An umber divider on row 15.
 
 The clock MUST turn red at 10 seconds or fewer. Pips MUST fill in the player's
 colour as rounds are won.
@@ -258,71 +264,72 @@ It MUST use the same movement, reload, bullet and cover rules as the player.
 | Arena grid | 16x14 tiles |
 | Tile size | 8 px |
 | Frame rate | fixed 60 simulation ticks/s |
-| Scaling | CSS nearest-neighbour |
-| Page shell | dark cabinet, scanlines, vignette |
+| Scaling | whole-number CSS nearest-neighbour |
+| Page shell | warm paper page, soft card shadow |
 
 The canvas element is created at 128x128 and stretched with CSS
 `image-rendering: pixelated`. `CanvasView` writes RGBA bytes into an `ImageData`
 and calls `putImageData` once per animation frame.
 
-### 5.2 PICO-8 palette
+### 5.2 Miniature palette
 
 | Index | Name | Hex | Typical use |
 | --- | --- | --- | --- |
-| 0 | black | `#000000` | outlines, walls, HUD |
-| 1 | dark blue | `#1d2b53` | blue shade, grid, borders |
-| 2 | dark purple | `#7e2553` | red shade, blood |
-| 3 | dark green | `#008751` | grass, tree shade |
-| 4 | brown | `#ab5236` | speckles, tree trunk |
-| 5 | dark grey | `#5f574f` | rock, wall tops, muted UI |
-| 6 | light grey | `#c2c3c7` | wall highlight, secondary text |
-| 7 | white | `#fff1e8` | highlights, pips, bullets |
-| 8 | red | `#ff004d` | red soldier, blood, danger |
-| 9 | orange | `#ffa300` | reload progress, muzzle sparks |
-| 10 | yellow | `#ffec27` | ground, title, ready state |
-| 11 | green | `#00e436` | grass, tree canopy |
-| 12 | blue | `#29adff` | blue soldier, LOS |
-| 13 | lavender | `#83769c` | reserved |
-| 14 | pink | `#ff77a8` | reserved |
-| 15 | peach | `#ffccaa` | faces, red highlight |
+| 0 | ink | `#2a2420` | outlines, darkest seams, text |
+| 1 | umber | `#4a3a2e` | shadows, mortar, gun wood |
+| 2 | warm grey | `#776b5c` | stone base, shaded faces |
+| 3 | stone | `#a8987e` | lit stone, highlights |
+| 4 | cream | `#f3ead8` | paper page, highlights |
+| 5 | paper | `#e4d8c1` | HUD strip, card stock |
+| 6 | olive dark | `#444d2e` | deep grass shade, blades |
+| 7 | olive | `#68713f` | grass shade, moss |
+| 8 | sage | `#8a9566` | grass base |
+| 9 | pale sage | `#b4bd91` | grass highlights |
+| 10 | straw | `#d8b56a` | dry grass, muzzle, accents |
+| 11 | dusty blue dark | `#3b4f5a` | P1 shade, cool shadow |
+| 12 | dusty blue | `#75939c` | P1 uniform |
+| 13 | faded brick dark | `#744335` | P2 shade, blood |
+| 14 | faded brick | `#a8553f` | P2 uniform, danger, flowers |
+| 15 | clay | `#c47a5c` | warm accents, hands |
 
-The game MUST NOT use colours outside this palette in the framebuffer.
+The game MUST NOT use colours outside this palette in the framebuffer. The
+palette is a custom muted miniature palette, not the PICO-8 palette.
 
 ### 5.3 Art direction
 
-- Ground: yellow base with deterministic black stipple (one dot per 13 pixels)
-  and sparse brown specks.
-- Cover: walls are grey stone blocks with black mortar, a 5px checkered top face,
-  a light top edge, damage gaps and base rubble. Vertical wall runs merge into
-  continuous faces. The arena border uses a low 7px blue rim so the field stays
-  open.
-- Rocks: 10x9 boulder sprites (three variants) with black outlines, grey
-  highlights, moss and ground shadows.
-- Trees: 15x19 canopy with dark green patches, red fruit and a red/brown trunk.
-- Soldiers: 9x10 body, 4px animated legs, dark helmet with a white glint and
-  brim, peach face, player-coloured uniform, grey vest, backpack on back and side
-  poses, and an 11.5px multi-segment rifle with brown stock, hand and muzzle
-  flash. A 7x1 reload line appears above the head while reloading; ready shows
-  the full player-coloured line.
+- Page: warm cream paper with a very sparse fibre texture. The isometric
+  diorama sits on it with a soft warm-grey cast shadow.
+- Ground: sage meadow with an 8x8 Bayer blend of pale sage, olive and straw,
+  sparse 2px blades and a noisy 9px dither fade into the page. No hard outline,
+  no slab, no perimeter rim in the isometric view.
+- Stone: warm grey and stone ramps with an 8x8 dither, cream top edges, umber
+  mortar and outlines, moss and occasional loopholes. Ruin walls are 10px tall;
+  boulders 4px. The oblique view keeps a low stone perimeter rim.
+- Trees: 15x19 leaf clusters with sage/pale-sage tops, olive/dark-olive
+  undersides, clay fruit and an umber trunk. One to two trees per half.
+- Soldiers: 9x10 body, 4px animated legs, dark helmet with a cream glint and
+  brim, stone face, dusty-blue or faded-brick uniform, warm-grey vest, backpack
+  on back and side poses, and an 11.5px multi-segment rifle with umber stock,
+  warm-grey metal, stone hand and a straw/cream/clay muzzle flash. A 7x1 reload
+  line and a 3x2 team marker are drawn in a late UI pass.
+- All large surfaces use the 8x8 Bayer matrix, not flat colour: grass, stone,
+  paper veils, card shadows and ground fades.
 - In the oblique camera, walls, rocks, trees and soldiers are depth-sorted by
-  base Y. Reload indicators render in a late UI pass.
-- In the isometric camera, the same art is drawn as billboards on a diamond
-  ground with extruded blocks. The isometric camera adds small team-coloured
-  markers above living soldiers so occlusion does not lose them.
+  base Y. In the isometric camera they are sorted by world `x + y`.
 
 ### 5.4 Camera modes
 
 | Mode | Projection | Sorting | Default |
 | --- | --- | --- | --- |
-| Isometric | `sx = 62 + (x - y) * 0.5`, `sy = 32 + (x + y) * 0.34 - z` | world `x + y` | yes |
+| Isometric | `sx = 61 + (x - y) * 0.49`, `sy = 32 + (x + y) * 0.36 - z` | world `x + y` | yes |
 | Oblique | `sx = x`, `sy = 16 + y - z` | base Y | no |
 
-- The isometric ground is a 120x82 diamond centred in the playfield; the
-  remaining corners are a sparse dark-blue starfield.
-- Isometric wall blocks extrude upward: tall ruins 6px, perimeter rim 3px,
-  boulders 3px. Vertical wall runs are drawn as per-tile blocks and naturally
-  merge into a continuous top surface.
-- Trees are scaled to 0.8 (12x15) in isometric so the field stays readable.
+- The isometric ground is a 118x86 diamond centred on the paper page. The edge
+  wobbles with low-frequency noise and dissolves through 8x8 dither.
+- Isometric blocks: ruin walls 10px, boulders 4px. Trees are full 15x19
+  billboards. The collision border is invisible; the ground fades instead.
+- The oblique camera fills the 128x112 field with the same sage meadow and
+  keeps extruded stone walls and a low stone rim.
 - Both cameras share the same HUD, overlays, sprites, palette and simulation.
 - `V` toggles the camera. The title shows `ISO` or `3Q`.
 
@@ -567,9 +574,9 @@ multiplicative mixing. Retries therefore produce unrelated candidates.
      two tiles of clearance above and below.
    The spawn row is always blocked on the centre-left, guaranteeing no opening
    sightline.
-5. Place 3..5 rock clusters per half at x 1..6, y 1..12. Shapes: 1x1, 2x1,
+5. Place 2..4 rock clusters per half at x 1..6, y 1..12. Shapes: 1x1, 2x1,
    1x2, and a three-tile corner. Mirror each tile to the right half.
-6. Place one tree per half, with a 30 percent chance of a second, at x 1..6,
+6. Place one tree per half, with a 25 percent chance of a second, at x 1..6,
    y 2..11, mirrored.
 7. Clear a 3x3 floor area around both spawn tiles. This overrides cover but
    never the border.
@@ -675,9 +682,11 @@ cover-adjacent.
 
 Isometric branch:
 
-1. Fill the playfield with black and a sparse hashed dark-blue starfield.
-2. Draw the offset arena shadow and the yellow ground diamond.
-3. Stipple the ground by inverse-projecting screen pixels into world pixels.
+1. Fill the playfield with cream paper and a few faint fibres.
+2. Draw the soft offset arena shadow in the paper, then the sage ground diamond
+   with an 8x8 material dither.
+3. Stipple the ground by inverse-projecting screen pixels into world pixels;
+   the edge dissolves through a wobbled dither fade.
 4. Draw decor at projected positions.
 5. Build a drawable list of wall blocks, rocks, trees and soldiers keyed by
    world `x + y`, then type order (cover 0, tree 1, soldier 2), then x.
@@ -687,7 +696,8 @@ Isometric branch:
 
 Oblique branch:
 
-1. Draw the yellow overscan rectangle, interior stipple, decor and floor edge.
+1. Draw the sage overscan rectangle, 8x8 grass dither, blades, decor and floor
+   edge.
 2. Build a drawable list of walls, rocks, trees and soldiers keyed by base Y.
 3. Sort and draw the world.
 4. Draw reload indicators in a late UI pass.
@@ -703,74 +713,75 @@ Both branches:
 ### 10.2 Framebuffer primitives
 
 `pset`, `pget`, `hline`, `vline`, `fillRect`, `rect`, `line` (Bresenham),
-`fillCircle`, `circle`, `blit`, `checker` and `bayer`.
+`fillCircle`, `circle`, `fillPolygon`, `blit`, `checker`, `bayer` and `bayer8`.
 
 `blit` supports horizontal flip and a 16-entry palette remap. Transparent pixels
 use index 255 and are skipped.
 
 `checker(x, y, w, h, color, step)` fills pixels where `(x + y) % step == 0`.
 
-`bayer(x, y, w, h, color, threshold)` uses a 4x4 ordered matrix; `threshold` is
-the number of 16 cells painted (8 = 50%, 12 = 75%, 14 = 87.5%).
+`bayer(x, y, w, h, color, threshold)` uses a 4x4 ordered matrix. `bayer8` and
+`bayer8At` use the 8x8 matrix used by every large miniature surface; a threshold
+of 32 is 50 percent coverage and 56 is 87.5 percent.
 
-### 10.3 Ground
+### 10.3 Ground (oblique)
 
-Base yellow. For every interior pixel:
+Base sage. For every interior pixel:
 
 ```
-h = (x * 73856093) XOR (y * 19349663) XOR (layoutSeed * 83492791)
-if h % 13 == 0: black dot
-else if h % 167 == 0: brown dot
+cell = bayer8At(x, y)
+color = sage
+if cell < 22: color = pale sage
+if cell < 6: color = olive
+if hash(x, y, seed) % 181 == 0: color = straw
 ```
 
-Terrain is overscanned by 3 px on every side so camera shake cannot reveal black
-edges. The HUD covers the top overscan.
+A second sparse pass adds 2px dark-olive blades. The field is overscanned by 3px
+so camera shake cannot reveal edges. The oblique camera fills the playfield; the
+isometric camera uses the paper-page fade in 10.10.
 
-### 10.4 Walls and rocks
+### 10.4 Walls and rocks (oblique)
 
-- Tall ruin wall:
-  - top face 8x5 at `y - 9`, dark grey with a 50% black checker, light top
-    edge, and occasional top-edge damage gaps;
-  - front face 8x10 at `y - 4`, dark grey with black mortar seams and light
-    grey chips;
-  - a 3px checked ground shadow and base rubble only at the bottom of a
-    vertical run.
+- Ruin wall:
+  - top face 8x5 at `y - 9`, warm grey with an 8x8 stone dither and a cream
+    top edge;
+  - front face 8x10 at `y - 4`, warm grey with an 8x8 stone dither, one umber
+    horizontal seam, umber outlines and cream chips;
+  - a 3px umber checked ground shadow and stone/umber base rubble only at the
+    bottom of a vertical run.
 - Vertical runs merge: if the tile above is a wall, the top face is skipped; if
-  the tile below is a wall, the base shadow and rubble are skipped. A continuous
-  column therefore reads as one tall wall rather than stacked blocks.
-- Border walls are a separate low rim: 2px dark grey top face and a 7px
-  dark-blue front face. This keeps the playfield visually open.
-- Rock: one of three 10x9 boulder sprites drawn at `(x - 1, y - 1)`, selected by
-  `(tx * 7 + ty * 13 + layoutSeed) % 3`, with a checked ground shadow and
-  deterministic moss pixels.
+  the tile below is a wall, the base shadow and rubble are skipped.
+- Border walls are a low stone rim: warm-grey/stone dither and umber seams,
+  instead of the old blue rim.
+- Rock: one of three 10x9 boulder sprites drawn at `(x - 1, y - 1)`, in the
+  stone/cream/moss ramp, with an umber checked ground shadow.
 
 ### 10.5 Soldiers
 
-- Shadow: dithered 11x3 ellipse under the feet.
+- Shadow: soft 8x8 umber/warm-grey ellipse offset south-east under the feet.
 - Body: 9x10 sprite, down/up/side chosen by aim Y; side flipped when aiming
   left.
 - Abstract sprite indices are remapped per player:
-  - 0 outline -> 0
-  - 1 primary -> 12 (blue) or 8 (red)
-  - 2 shade -> 1 or 2
-  - 3 highlight -> 7
-  - 4 face -> 15
+  - 0 outline -> 0 (ink)
+  - 1 primary -> 12 (dusty blue) or 14 (faded brick)
+  - 2 shade -> 11 or 13
+  - 3 highlight -> 4 (cream)
+  - 4 face -> 3 (stone)
   - 5 dark -> 0
   - 6 gun outline -> 0
-  - 7 gun metal -> 6
-  - 8 gun wood -> 4
-  - 9 vest/pouch -> 5
-- Legs: two 3px-wide, 4px-tall boots with black outline and a 1px primary
-  core. They alternate by one pixel with `walkPhase`.
-- Rifle: 11.5px from the chest. A black underlay line and a coloured line offset
-  one pixel along the perpendicular produce a 2px gun. Brown stock 4.0..6.4,
-  grey receiver 6.2..9.0, grey barrel 9.0..11.5, white tip, peach hand at 6.0.
-- Muzzle flash: 3x3 orange with a white centre, red cross arms and yellow
-  corners.
-- Reload indicator: 7x1 line at `cy - 16`, growing left to right. Orange while
-  reloading; full player colour with a white tip when ready. Omitted at zero.
-- Corpse: 11x5 black heap, shade fill, player-colour strip, deterministic red
-  blood dither.
+  - 7 gun metal -> 2 (warm grey)
+  - 8 gun wood -> 1 (umber)
+  - 9 vest/pouch -> 2
+- Legs: two 3px-wide, 4px-tall boots with ink outline and a 1px primary core.
+  They alternate by one pixel with `walkPhase`.
+- Rifle: 11.5px from the chest. An ink underlay and a coloured line offset one
+  pixel along the perpendicular produce a 2px gun. Umber stock 4.0..6.4, warm
+  grey receiver 6.2..9.2, stone barrel 9.0..11.5, cream tip, stone hand at 6.0.
+- Muzzle flash: 3x3 straw with a cream centre and clay cross arms.
+- Reload indicator: 7x1 line at `cy - 16`, growing left to right. Straw while
+  reloading; full player colour with a cream tip when ready. Omitted at zero.
+- Corpse: 11x5 ink heap, shade fill, player-colour strip, deterministic faded
+  brick blood dither.
 
 ### 10.6 Draw order and occlusion
 
@@ -778,7 +789,6 @@ Every wall, rock, tree and soldier is a drawable keyed by base Y. Sorting is
 ascending by Y, then by type order (cover 0, tree 1, soldier 2), then by x. A
 soldier north of a wall or tree therefore draws first and can be occluded by the
 cover in front of them; a soldier south of it draws later and appears in front.
-Vertical wall runs merge into continuous tall faces.
 
 Reload indicators are drawn after the whole world as a UI pass, so they remain
 visible even when the soldier is behind cover. Bullets and particles are drawn
@@ -788,29 +798,31 @@ after the world as well.
 
 | Element | Position |
 | --- | --- |
-| P1 text | x 3, y 3 |
+| Background | paper `#e4d8c1` strip, 0..15 |
+| P1 text | x 3, y 3, dusty blue |
 | P1 pips | x 13/18/23, y 4, 3x3 |
-| P2 text | right edge 125, y 3 |
+| P2 text | right edge 125, y 3, faded brick |
 | P2 pips | x 100/105/110, y 4 |
-| Round + clock | centred at y 3 |
-| Mode + seed | centred at y 9 |
-| Divider | y 15, dark blue |
+| Round + clock | centred at y 3, ink |
+| Mode + seed | centred at y 9, warm grey |
+| Divider | y 15, umber |
 
-Filled pips are solid player colour with a white top pixel. Empty pips are dark
-grey outlines with a dark blue centre.
+Filled pips are solid player colour with a cream top pixel. Empty pips are warm
+grey outlines with a paper centre.
 
 ### 10.8 Overlays
 
 | Overlay | Geometry | Notes |
 | --- | --- | --- |
-| Round intro | ±full width band y 44..84, 87.5% Bayer | `ROUND n` scale 2, `READY`/`FIGHT!` |
-| Round over | arena dim 87.5%, panel 18,44,92,42 | Appears 0.55 s after roundOver |
-| Pause | full-screen dim 87.5%, panel 24,44,80,40 | Esc resume, R restart |
-| Results | full-screen dim 87.5%, panel 12,36,104,56 | Winner, score, rematch |
-| Title | 50% Bayer, panel 6,12,116,108 | Logo, mode, controls, seed |
+| Round intro | full-width y 44..84, 81% cream Bayer | `ROUND n` scale 2, `READY`/`FIGHT!` |
+| Round over | arena 87.5% cream veil, panel 18,44,92,42 | Appears 0.55 s after roundOver |
+| Pause | full-screen 87.5% cream veil, panel 24,44,80,40 | Esc resume, R restart |
+| Results | full-screen 87.5% cream veil, panel 12,36,104,56 | Winner, score, rematch |
+| Title | 87.5% cream veil, panel 6,12,116,108 | Logo, mode, controls, seed |
 
-Panels are black with a grey border, a dark blue inner border and yellow corner
-pixels. Title text uses a 1 px drop shadow.
+Panels are paper `#e4d8c1` with an umber border, a cream inner highlight line and
+straw corner pips. A soft 8x8 umber card shadow is drawn behind each panel. Title
+text uses a 1px umber drop shadow; the logo is faded brick with an umber offset.
 
 ### 10.9 Camera shake
 
@@ -823,37 +835,45 @@ entities, bullets and particles. HUD and overlays do not shake.
 Projection constants in `render/isometric_world.dart`:
 
 ```
-scaleX = 0.5
-scaleY = 0.34
-originX = 62
+scaleX = 0.49
+scaleY = 0.36
+originX = 61
 originY = 32
-wallHeight = 6
-borderHeight = 3
-rockHeight = 3
+wallHeight = 10
+rockHeight = 4
 
 screenX = originX + (x - y) * scaleX + shakeX
 screenY = originY + (x + y) * scaleY - z + shakeY
 ```
 
-- The 128x112 arena becomes a 120x82 diamond. The empty corners contain a
-  sparse hashed dark-blue starfield.
-- Ground: fill the four projected corners with yellow, then inverse-project each
-  screen pixel to sample the world stipple hash. Draw a 1px dark edge.
-- Decor: project the decor position and draw a small flattened mark.
-- Wall blocks: each tile draws a ground shadow, a south face (dark grey), an east
-  face (dark blue) and a top diamond (dark grey) with a light top edge and a black
-  outline. Tall ruins extrude 6px with up to +/-0.7px variation; the perimeter
-  rim extrudes 3px. Faces get black brick seams, occasional loopholes, light
-  chips and moss. Boulders extrude 3px.
-- Billboards: trees are scaled to 0.8 (12x15) and soldiers are 9x10 body
-  billboards with legs, projected gun direction and muzzle flash. Shadows are
-  dithered ellipses at the projected feet.
+- The 128x112 arena becomes a ~118x86 diamond on the cream paper page. A very
+  sparse fibre texture is the only page detail.
+- The arena casts a soft warm-grey shadow, drawn as two offset diamond layers
+  through the 8x8 Bayer matrix.
+- Ground: inverse-project each screen pixel; outside the arena the page shows.
+  Inside, choose sage/pale-sage/olive/straw through the 8x8 matrix, with sparse
+  2px blades. The edge gets a low-frequency wobble and a noisy ~9px dither fade
+  into the page. There is no outline or slab.
+- Decor: project the decor position and draw small flattened marks in the muted
+  palette (dirt, pebbles, bones, flowers, debris, tracks).
+- Wall blocks: a soft umber shadow, a south face of stone/warm-grey, an east
+  face of warm-grey/dusty-blue, and a stone top with cream dither and a cream
+  back edge. Ruins extrude 10px with a small height variation. Faces get a single
+  umber horizontal seam, occasional loopholes, cream chips and moss. umber
+  outlines instead of pure black keep the miniature soft. Boulders extrude 4px.
+- The collision border is not drawn in isometric mode; the ground fade is the
+  edge of the place.
+- Billboards: 15x19 trees and 9x10 soldier bodies with legs, projected gun
+  direction and a straw/cream/clay muzzle flash. Shadows are soft 8x8 dithered
+  ellipses offset south-east.
 - Depth sorting uses world `x + y`, then type order (cover 0, tree 1, soldier 2),
   then x. This produces correct occlusion for the south-facing camera.
 - Team markers: a 3x2 player-coloured triangle above each living soldier, drawn
   after the world so occlusion does not hide the soldiers entirely.
+- HUD/cards: paper strip and paper cards, umber borders, cream highlight lines,
+  straw corner pips, soft 8x8 card shadows.
 - The debug overlay projects the 8px tile grid to diagonals and draws the
-  projected LOS segment.
+  projected LOS segment on a paper panel.
 
 ## 11. Input
 
@@ -1068,13 +1088,14 @@ projections, layout, HUD, preselected mode and simulated round progression.
 | AI hide search | 6 tiles |
 | AI engage search | 6 tiles |
 | Particle cap | 320 |
-| Iso scale X | 0.5 |
-| Iso scale Y | 0.34 |
-| Iso origin | 62, 32 |
-| Iso ruin height | 6 px |
-| Iso border height | 3 px |
-| Iso rock height | 3 px |
-| Iso tree scale | 0.8 |
+| Iso scale X | 0.49 |
+| Iso scale Y | 0.36 |
+| Iso origin | 61, 32 |
+| Iso ruin height | 10 px |
+| Iso rock height | 4 px |
+| Iso tree scale | 1.0 |
+| Palette | 16 muted miniature colours |
+| Dither | 8x8 Bayer |
 
 ## 16. Performance requirements
 
@@ -1100,9 +1121,11 @@ projections, layout, HUD, preselected mode and simulated round progression.
 - The dev server is loopback-only and not intended as a production web server.
 - Five-digit HUD seeds are a display convenience; the full seed is in debug.
 - No music; sound effects only.
-- The isometric camera is a 0.34 y-scale diorama, not a strict 2:1 projection, so
-  the arena fills more of the square 128x128 screen. It leaves dark corners and
-  has no zoom or camera follow.
+- The isometric camera is a 0.49 x / 0.36 y diorama, not a strict 2:1
+  projection, so the arena fills more of the square 128x128 screen. It leaves
+  cream page corners and has no zoom or camera follow.
+- The art direction follows a 320x240 skill; at 128x128 the stone faces are only
+  a few pixels wide, so fine running-bond detail is simplified.
 - Occluded soldiers can still be hard to read; small team markers are the
   mitigation.
 - Cover layouts are shared between the two cameras; the isometric view makes
@@ -1121,6 +1144,26 @@ projections, layout, HUD, preselected mode and simulated round progression.
 - Music and richer sound design.
 
 ## 19. Change log
+
+### 0.4.0 - 2026-12-04
+
+- Repainted the game in the `diorama-pixel` miniature pixel-art direction
+  (MIT skill by educlopez): warm paper page, muted 16-colour palette, 8x8 Bayer
+  dithering on large surfaces, sage grass, warm stone ruins, clay/straw accents
+  and soft cast shadows.
+- Replaced the PICO-8 palette with `MiniPalette`; added `Framebuffer.bayer8`
+  and `bayer8At`.
+- Isometric ground now dissolves into the page with a wobbled, dithered edge and
+  no perimeter rim; the diorama casts a soft page shadow.
+- Isometric walls are 10px warm stone with 8x8 dither, single umber seams,
+  loopholes, moss and cream edges. Rocks are 4px; trees are full size.
+- Paper HUD strip, paper cards with soft Bayer shadows, cream veils for results,
+  and a warm paper browser page with no CRT scanlines.
+- Oblique camera repainted to the same sage/stone palette with 8x8 grass dither
+  and stone walls.
+- Reduced cover density (2..4 clusters per half, one tree per half plus 25%
+  chance of a second).
+- 69 automated tests still passing.
 
 ### 0.3.0 - 2026-12-04
 

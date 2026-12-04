@@ -6,6 +6,7 @@ import 'package:sniper/src/core/config.dart';
 import 'package:sniper/src/core/events.dart';
 import 'package:sniper/src/core/level.dart';
 import 'package:sniper/src/core/los.dart';
+import 'package:sniper/src/core/palette.dart';
 import 'package:sniper/src/core/particle.dart';
 import 'package:sniper/src/core/player_input.dart';
 import 'package:sniper/src/core/procgen.dart';
@@ -222,7 +223,7 @@ class Match {
                 (_fxRng.nextDouble() - 0.5) * 14,
               ),
           life: 0.18 + _fxRng.nextDouble() * 0.16,
-          color: _fxRng.chance(0.5) ? 6 : 5,
+          color: _fxRng.chance(0.5) ? MiniPalette.warmGrey : MiniPalette.stone,
           size: 1,
         ),
       );
@@ -317,7 +318,7 @@ class Match {
           pos: position,
           vel: Vec2(math.cos(angle) * speed, math.sin(angle) * speed),
           life: 0.35 + _fxRng.nextDouble() * 0.5,
-          color: _fxRng.chance(0.7) ? 8 : 2,
+          color: _fxRng.chance(0.7) ? MiniPalette.brick : MiniPalette.umber,
           gravity: 46,
           size: _fxRng.chance(0.35) ? 2 : 1,
         ),
@@ -332,7 +333,7 @@ class Match {
             -6 - _fxRng.nextDouble() * 12,
           ),
           life: 0.3 + _fxRng.nextDouble() * 0.3,
-          color: 6,
+          color: MiniPalette.stone,
           size: 1,
         ),
       );
@@ -348,7 +349,7 @@ class Match {
           pos: position,
           vel: Vec2(math.cos(angle) * speed, math.sin(angle) * speed),
           life: 0.12 + _fxRng.nextDouble() * 0.2,
-          color: _fxRng.chance(0.5) ? 10 : 6,
+          color: _fxRng.chance(0.5) ? MiniPalette.straw : MiniPalette.stone,
           gravity: 30,
         ),
       );

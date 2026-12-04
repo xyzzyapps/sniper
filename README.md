@@ -1,9 +1,9 @@
 # SNIPER
 
-A PICO-8 style two-player cover shooter written in Dart. Two soldiers, blue and
-red, duel across a procedurally generated, mirrored arena of yellow dithered
-ground and blocky cover. One hit ends a round. The rifle takes 1.5 seconds to
-reload, and that gap is the game: move, peek, hide, repeat.
+A miniature pixel-art two-player cover shooter written in Dart. Two soldiers,
+blue and red, duel across a procedurally generated, mirrored diorama of sage
+grass, dithered stone ruins and warm paper. One hit ends a round. The rifle
+takes 1.5 seconds to reload, and that gap is the game: move, peek, hide, repeat.
 
 The default camera is a true isometric diorama with projected diamond tiles and
 extruded stone cover. Pressing `V` switches to the oblique 3/4 overhead view.
@@ -12,13 +12,14 @@ extruded stone cover. Pressing `V` switches to the oblique 3/4 overhead view.
 
 ## Features
 
-- Fixed 128x128 framebuffer, original 16-colour PICO-8 palette, 3x5 bitmap
-  font, nearest-neighbour upscaling and a subtle CRT shell.
+- Fixed 128x128 framebuffer, muted 16-colour miniature palette, 8x8 Bayer
+  dithering, 3x5 bitmap font, integer nearest-neighbour scaling and a warm paper
+  page shell.
 - Local two-player (shared keyboard) and a cover-aware CPU opponent.
 - One-hit-kill rounds, first to three, 75-second round clock.
 - Procedural arenas every round: mirrored layouts, guaranteed cover near both
   spawns, no opening line of sight, connected walking routes.
-- Two camera modes: an isometric diorama (default, 0.5 x / 0.34 y projection)
+- Two camera modes: an isometric diorama (default, 0.49 x / 0.36 y projection)
   and the oblique 3/4 overhead view, toggled with `V`.
 - Hand-drawn 9x10 soldier bodies with helmet brims, glints, vests, backpacks,
   procedural legs and boots, and a multi-segment rifle with a visible hand.
@@ -30,7 +31,7 @@ extruded stone cover. Pressing `V` switches to the oblique 3/4 overhead view.
 - Debug overlay (F1) with tile grid, collision-safe positions, reload timers and
   line of sight.
 
-![SNIPER isometric gameplay](docs/gameplay.png)
+![SNIPER miniature diorama](docs/gameplay.png)
 
 The same arena in the optional oblique 3/4 camera:
 
@@ -38,7 +39,7 @@ The same arena in the optional oblique 3/4 camera:
 
 ![Round result](docs/round_over.png)
 
-Eight seeded arenas, showing the current stone-and-yellow art direction:
+Eight seeded arenas, showing the paper-and-sage miniature art direction:
 
 ![Eight seeded arenas](docs/arenas.png)
 
@@ -109,7 +110,7 @@ lib/
       level.dart              Tile enum and Level model
       los.dart                sampled line-of-sight checks
       match.dart              rounds, bullets, scoring, state machine
-      palette.dart            PICO-8 palette
+      palette.dart            16-colour miniature palette
       particle.dart           cosmetic particles
       pathfinding.dart        deterministic BFS
       player_input.dart       per-tick intent
@@ -131,7 +132,7 @@ lib/
       canvas_view.dart        indexed buffer to RGBA canvas
       web_input.dart          keyboard bindings
 web/
-  index.html                  page shell, CRT styling
+  index.html                  warm paper page shell and card styling
   main.dart                   entry point
 test/                         unit, simulation and soak tests
 tool/
@@ -209,10 +210,14 @@ capturing headless Chrome screenshots of the title, gameplay and round flow.
 - All gameplay lives in `lib/src/core/` and has no browser dependency. The web
   layer only supplies input, audio, and a 128x128 RGBA canvas upload.
 - The isometric camera projects the same 16x14 collision grid into a diamond:
-  `screenX = 62 + (x - y) * 0.5`, `screenY = 32 + (x + y) * 0.34 - z`. Walls,
+  `screenX = 61 + (x - y) * 0.49`, `screenY = 32 + (x + y) * 0.36 - z`. Walls,
   rocks, trees and soldiers are depth-sorted by world `x + y`. The oblique
   camera is the original 1:1 screen projection with extruded wall runs. The
   simulation is identical in both views.
+- Every large surface uses the 8x8 Bayer matrix: grass is a sage/pale-sage
+  stipple, stone is a warm grey ramp, paper is cream, and the ground edge
+  dissolves into the page through a noisy fade. The palette is a custom muted
+  16-colour miniature palette, not the PICO-8 palette.
 - In isometric mode, team markers and reload indicators are drawn in a late
   screen-space pass so occluded soldiers remain locatable.
 - Art is encoded as palette-indexed ASCII sprites and procedural tile drawing.
@@ -223,5 +228,9 @@ capturing headless Chrome screenshots of the title, gameplay and round flow.
 ## Credits
 
 Inspired by Sensible Software's *Cannon Fodder* and the PICO-8 fantasy console
-by Lexaloffle. All code, sprite art, font glyphs and sound design in this
-project are original and generated in-tree.
+by Lexaloffle. The miniature art direction is adapted from the MIT-licensed
+`diorama-pixel` skill by educlopez
+(<https://github.com/educlopez/diorama>): muted material ramps, 8x8 Bayer
+dithering, procedural stone/grass textures, a dissolving ground edge, soft
+shadows and a warm paper page. All code, sprite art, font glyphs and sound
+design in this project are original and generated in-tree.

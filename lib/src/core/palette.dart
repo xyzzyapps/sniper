@@ -1,65 +1,82 @@
-/// The fixed PICO-8 palette used for every pixel in the game.
-///
-/// Pixel data is stored as palette indices (0-15), never as raw colors, which
-/// keeps the framebuffer tiny and makes every visual Photoshop-style deliberate.
-abstract final class PicoPalette {
-  static const int black = 0;
-  static const int darkBlue = 1;
-  static const int darkPurple = 2;
-  static const int darkGreen = 3;
-  static const int brown = 4;
-  static const int darkGrey = 5;
-  static const int lightGrey = 6;
-  static const int white = 7;
-  static const int red = 8;
-  static const int orange = 9;
-  static const int yellow = 10;
-  static const int green = 11;
+/// Muted 16-colour miniature palette inspired by the diorama-pixel art
+/// direction: warm paper, umber, stone, sage, straw, dusty blue and faded
+/// brick. Pixel data is stored as palette indices, never raw colours.
+abstract final class MiniPalette {
+  static const int ink = 0;
+  static const int umber = 1;
+  static const int warmGrey = 2;
+  static const int stone = 3;
+  static const int cream = 4;
+  static const int paper = 5;
+  static const int oliveDark = 6;
+  static const int olive = 7;
+  static const int sage = 8;
+  static const int paleSage = 9;
+  static const int straw = 10;
+  static const int blueDark = 11;
   static const int blue = 12;
-  static const int lavender = 13;
-  static const int pink = 14;
-  static const int peach = 15;
+  static const int brickDark = 13;
+  static const int brick = 14;
+  static const int clay = 15;
 
   static const int count = 16;
 
-  /// Standard PICO-8 RGB values, 0xRRGGBB.
+  /// Standard miniature palette, 0xRRGGBB.
   static const List<int> rgb = <int>[
-    0x000000, // 0 black
-    0x1D2B53, // 1 dark blue
-    0x7E2553, // 2 dark purple
-    0x008751, // 3 dark green
-    0xAB5236, // 4 brown
-    0x5F574F, // 5 dark grey
-    0xC2C3C7, // 6 light grey
-    0xFFF1E8, // 7 white
-    0xFF004D, // 8 red
-    0xFFA300, // 9 orange
-    0xFFEC27, // 10 yellow
-    0x00E436, // 11 green
-    0x29ADFF, // 12 blue
-    0x83769C, // 13 lavender
-    0xFF77A8, // 14 pink
-    0xFFCCAA, // 15 peach
+    0x2A2420, // 0 ink
+    0x4A3A2E, // 1 umber
+    0x776B5C, // 2 warm grey
+    0xA8987E, // 3 stone
+    0xF3EAD8, // 4 cream (page)
+    0xE4D8C1, // 5 paper (cards)
+    0x444D2E, // 6 olive dark
+    0x68713F, // 7 olive
+    0x8A9566, // 8 sage
+    0xB4BD91, // 9 pale sage
+    0xD8B56A, // 10 straw
+    0x3B4F5A, // 11 dusty blue dark
+    0x75939C, // 12 dusty blue
+    0x744335, // 13 faded brick dark
+    0xA8553F, // 14 faded brick
+    0xC47A5C, // 15 clay
   ];
 
   static const List<String> names = <String>[
-    'black',
-    'dark blue',
-    'dark purple',
-    'dark green',
-    'brown',
-    'dark grey',
-    'light grey',
-    'white',
-    'red',
-    'orange',
-    'yellow',
-    'green',
-    'blue',
-    'lavender',
-    'pink',
-    'peach',
+    'ink',
+    'umber',
+    'warm grey',
+    'stone',
+    'cream',
+    'paper',
+    'olive dark',
+    'olive',
+    'sage',
+    'pale sage',
+    'straw',
+    'dusty blue dark',
+    'dusty blue',
+    'faded brick dark',
+    'faded brick',
+    'clay',
   ];
+
+  // Legacy semantic aliases used by older renderer paths. New code should
+  // prefer the descriptive names above.
+  static const int black = ink;
+  static const int darkBlue = umber;
+  static const int darkPurple = brickDark;
+  static const int darkGreen = oliveDark;
+  static const int brown = umber;
+  static const int darkGrey = warmGrey;
+  static const int lightGrey = stone;
+  static const int white = cream;
+  static const int red = brick;
+  static const int orange = straw;
+  static const int yellow = sage;
+  static const int green = sage;
+  static const int lavender = warmGrey;
+  static const int pink = clay;
+  static const int peach = stone;
 
   /// Converts the palette to packed 0xAABBGGRR words for fast ImageData writes.
   static List<int> get rgba32 => _rgba32;

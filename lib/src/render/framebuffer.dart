@@ -213,6 +213,19 @@ class Framebuffer {
     }
   }
 
+  /// 8x8 ordered Bayer dither used by the miniature art direction.
+  /// [threshold] is 0..64 cells of coverage: 32 is 50 percent, 56 is 87.5.
+  void bayer8(int x, int y, int w, int h, int color, {int threshold = 32}) {
+    for (int yy = 0; yy < h; yy++) {
+      for (int xx = 0; xx < w; xx++) {
+        final int cell = _bayer8[((y + yy) & 7) * 8 + ((x + xx) & 7)];
+        if (cell < threshold) pset(x + xx, y + yy, color);
+      }
+    }
+  }
+
+  int bayer8At(int x, int y) => _bayer8[(y & 7) * 8 + (x & 7)];
+
   static const List<int> _bayer4 = <int>[
     0,
     8,
@@ -230,5 +243,72 @@ class Framebuffer {
     7,
     13,
     5,
+  ];
+
+  static const List<int> _bayer8 = <int>[
+    0,
+    32,
+    8,
+    40,
+    2,
+    34,
+    10,
+    42,
+    48,
+    16,
+    56,
+    24,
+    50,
+    18,
+    58,
+    26,
+    12,
+    44,
+    4,
+    36,
+    14,
+    46,
+    6,
+    38,
+    60,
+    28,
+    52,
+    20,
+    62,
+    30,
+    54,
+    22,
+    3,
+    35,
+    11,
+    43,
+    1,
+    33,
+    9,
+    41,
+    51,
+    19,
+    59,
+    27,
+    49,
+    17,
+    57,
+    25,
+    15,
+    47,
+    7,
+    39,
+    13,
+    45,
+    5,
+    37,
+    63,
+    31,
+    55,
+    23,
+    61,
+    29,
+    53,
+    21,
   ];
 }

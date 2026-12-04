@@ -1,6 +1,6 @@
 import 'package:sniper/src/render/sprite.dart';
 
-/// All hand-authored pixel art used by the renderer.
+/// Hand-authored miniature pixel art.
 ///
 /// Soldier sprites use abstract indices that the renderer remaps per player:
 /// 0 outline, 1 primary, 2 shade, 3 highlight, 4 face, 5 dark, 6 gun outline,
@@ -45,79 +45,79 @@ abstract final class SpriteLibrary {
     '001111100',
   ]);
 
-  /// Large battlefield tree. Direct palette indices: 0 outline, b green,
-  /// 3 dark green, 4 brown, 8 red, 6 light grey.
+  /// Miniature tree: sage/olive leaf clusters with dithered tops, a warm
+  /// umber trunk and clay fruit. Direct palette indices.
   static final Sprite tree = Sprite.fromRows(<String>[
     '....0000000....',
-    '..00bbbbbbb00..',
-    '.0bbbbbbbbbbb0.',
-    '.0bb3bb8bbb3bb0',
-    '0bbbbbbbbbbbbb0',
-    '0bb3bbbb8bbbb30',
-    '0bbb333333bbbb0',
-    '0bbbbb33b33bbb0',
-    '0bbbbbbbbbbbbb0',
-    '0bb8bbbbbb8bbb0',
-    '.0bbbbbbbbbbb0.',
-    '..0bbbbbbbbb0..',
-    '...0bbbbbbb0...',
-    '....00bbb00....',
-    '.....04840.....',
-    '.....04840.....',
-    '.....04840.....',
-    '....0044400....',
-    '.....00000.....',
+    '..0088998800...',
+    '.088999998880..',
+    '.089998f899980.',
+    '088998888899980',
+    '088888888888880',
+    '0899877777f8980',
+    '088877777778880',
+    '088777f22777880',
+    '.0777722277780.',
+    '..07777777770..',
+    '...00777700....',
+    '....011110.....',
+    '....011110.....',
+    '....011110.....',
+    '....011110.....',
+    '...00111100....',
+    '...00111100....',
+    '....000000.....',
   ]);
 
-  /// Boulders are 10x9 and may overhang their 8x8 collision tile.
+  /// Stone boulders are 10x9 and may overhang their 8x8 collision tile.
   static final List<Sprite> rocks = <Sprite>[
     Sprite.fromRows(<String>[
       '..0000....',
-      '.055550...',
-      '05565550..',
-      '05665550..',
-      '05655550..',
-      '.05555550.',
-      '..055550..',
+      '.033330...',
+      '03343330..',
+      '03433330..',
+      '03333330..',
+      '.03333330.',
+      '..033330..',
       '...0000...',
       '..........',
     ]),
     Sprite.fromRows(<String>[
       '...0000...',
-      '..055550..',
-      '.05655550.',
-      '055655550.',
-      '055555550.',
-      '.05555550.',
-      '..055550..',
+      '..033330..',
+      '.03433330.',
+      '033433330.',
+      '033333330.',
+      '.03333330.',
+      '..033330..',
       '...0000...',
       '..........',
     ]),
     Sprite.fromRows(<String>[
       '..........',
       '..000000..',
-      '.05565550.',
-      '0565555550',
-      '0555555550',
-      '.05555550.',
+      '.03343330.',
+      '0343333330',
+      '0333333330',
+      '.03333330.',
       '..000000..',
       '..........',
       '..........',
     ]),
   ];
 
-  /// Maps abstract soldier sprite indices to the blue player palette.
+  /// Maps abstract soldier sprite indices to the muted blue uniform.
   static final List<int> blueRemap = <int>[
     0,
     12,
-    1,
-    7,
-    15,
-    0,
-    0,
-    6,
+    11,
     4,
-    5,
+    3,
+    0,
+    0,
+    2,
+    1,
+    2,
     10,
     11,
     12,
@@ -126,18 +126,18 @@ abstract final class SpriteLibrary {
     15,
   ];
 
-  /// Maps abstract soldier sprite indices to the red player palette.
+  /// Maps abstract soldier sprite indices to the faded brick uniform.
   static final List<int> redRemap = <int>[
     0,
-    8,
-    2,
-    7,
-    15,
-    0,
-    0,
-    6,
+    14,
+    13,
     4,
-    5,
+    3,
+    0,
+    0,
+    2,
+    1,
+    2,
     10,
     11,
     12,

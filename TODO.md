@@ -1,6 +1,6 @@
 # TODO - SNIPER
 
-Status: complete for v0.3.0
+Status: complete for v0.4.0
 
 ## Phase 1 - Scaffold
 - [x] Create Dart project metadata (`pubspec.yaml`, analysis options, gitignore)
@@ -70,13 +70,28 @@ Status: complete for v0.3.0
 - [x] Re-render isometric previews, seed sheet and browser screenshots
 - [x] Update docs/SPEC/README
 
+## Phase 9 - Miniature pixel-art style
+- [x] Read the `diorama-pixel` skill and art-direction reference
+- [x] Replace the PICO-8 palette with the 16-colour muted miniature palette
+- [x] Add the 8x8 Bayer dither helpers and coverage tests
+- [x] Repaint grass, stone, trees, rocks, soldiers and particles in the new ramps
+- [x] Add the warm paper page, soft diorama shadow and dissolving ground edge
+- [x] Remove the isometric perimeter rim; keep the ground fade
+- [x] Repaint the HUD as a paper strip and overlays as paper cards with soft shadows
+- [x] Restyle the browser shell as a warm paper page without CRT scanlines
+- [x] Add whole-number canvas scaling breakpoints
+- [x] Thin the cover/tree density for the miniature composition
+- [x] Re-render previews, seed sheet and headless Chrome screenshots
+- [x] Update docs/SPEC/README and credit the MIT skill
+- [x] Run format, analyze, test and JS build
+
 ## Verification snapshot
 - Automated tests: 69 passing.
 - Web bundle: `dart compile js -O2 -o web/main.dart.js web/main.dart` succeeds.
-- Browser: headless Chrome screenshots verified title, isometric gameplay, oblique gameplay and round flow.
-- Visual tools: `tool/render_preview.dart` and `tool/seed_sheet.dart` regenerate isometric PNGs.
+- Browser: headless Chrome screenshots verified the paper page, miniature isometric scene, oblique comparison and round card.
+- Visual tools: `tool/render_preview.dart` and `tool/seed_sheet.dart` regenerate PNGs.
 - Dev server: `dart run tool/serve.dart` serves HTML and JS with no-cache headers.
-- Commits: v0.2.0 at `5bc2c4e`; v0.3.0 is the current isometric release.
+- Commits: v0.2.0 at `5bc2c4e`, v0.3.0 at `121b603`; v0.4.0 is the current miniature-style release.
 
 ## Future work
 - Gamepad, mouse aim and touch controls.
@@ -85,4 +100,5 @@ Status: complete for v0.3.0
 - Campaign progression and more arena themes.
 - Replay files, seed entry and shareable match codes.
 - Native PICO-8 cart export.
-- Isometric camera follow/zoom and diagonal-facing soldier sprites.
+- Higher internal resolution (320x240) for finer miniature detail.
+- Diagonal-facing soldier sprites and richer leaf-cluster trees.

@@ -64,7 +64,7 @@ abstract final class LevelGenerator {
     _buildCentralRuin(tiles, rng, spawnRow);
 
     // Mirrored rock clusters on the left half.
-    final int clusterCount = 3 + rng.range(0, 3); // 3..5 per half
+    final int clusterCount = 2 + rng.range(0, 3); // 2..4 per half
     for (int i = 0; i < clusterCount; i++) {
       final int tx = 1 + rng.range(0, 6); // 1..6
       final int ty = 1 + rng.range(0, height - 2); // 1..12
@@ -73,7 +73,7 @@ abstract final class LevelGenerator {
     }
 
     // A few trees, mirrored.
-    final int treeCount = 1 + (rng.chance(0.3) ? 1 : 0);
+    final int treeCount = 1 + (rng.chance(0.25) ? 1 : 0);
     for (int i = 0; i < treeCount; i++) {
       final int tx = 1 + rng.range(0, 6);
       final int ty = 2 + rng.range(0, height - 4);

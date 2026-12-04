@@ -20,8 +20,8 @@ class CanvasView {
     );
     _bytes = _image.data.toDart;
     _paletteBytes = Uint8List(256);
-    for (int i = 0; i < PicoPalette.count; i++) {
-      final int color = PicoPalette.rgba32[i];
+    for (int i = 0; i < MiniPalette.count; i++) {
+      final int color = MiniPalette.rgba32[i];
       _paletteBytes[i * 4] = color & 0xFF;
       _paletteBytes[i * 4 + 1] = (color >> 8) & 0xFF;
       _paletteBytes[i * 4 + 2] = (color >> 16) & 0xFF;

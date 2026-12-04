@@ -125,7 +125,7 @@ void _writePng(Framebuffer fb, String path, {int scale = 1}) {
     for (int x = 0; x < width; x++) {
       final int sourceX = x ~/ scale;
       final int index = fb.pixels[sourceY * fb.width + sourceX];
-      final int rgb = PicoPalette.rgb[index];
+      final int rgb = MiniPalette.rgb[index];
       raw.addByte((rgb >> 16) & 0xFF);
       raw.addByte((rgb >> 8) & 0xFF);
       raw.addByte(rgb & 0xFF);

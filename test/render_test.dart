@@ -54,13 +54,20 @@ void main() {
       expect(clipped.pixels.where((int c) => c == 5).length, 16);
     });
 
-    test('bayer dither respects coverage thresholds', () {
-      final Framebuffer fb = Framebuffer(4, 4);
+    test('bayer dithers respect coverage thresholds', () {
+      final Framebuffer fb = Framebuffer(8, 8);
       fb.bayer(0, 0, 4, 4, 8, threshold: 8);
       expect(fb.pixels.where((int c) => c == 8).length, 8);
       fb.clear(0);
       fb.bayer(0, 0, 4, 4, 8, threshold: 12);
       expect(fb.pixels.where((int c) => c == 8).length, 12);
+
+      fb.clear(0);
+      fb.bayer8(0, 0, 8, 8, 9, threshold: 32);
+      expect(fb.pixels.where((int c) => c == 9).length, 32);
+      fb.clear(0);
+      fb.bayer8(0, 0, 8, 8, 9, threshold: 56);
+      expect(fb.pixels.where((int c) => c == 9).length, 56);
     });
 
     test('lines include both endpoints', () {
@@ -128,8 +135,8 @@ void main() {
       final Set<int> colors = renderer.fb.pixels.toSet();
       expect(renderer.fb.pixels.length, 128 * 128);
       expect(colors.length, greaterThan(6));
-      expect(colors, contains(PicoPalette.yellow));
-      expect(colors, contains(PicoPalette.black));
+      expect(colors, contains(MiniPalette.cream));
+      expect(colors, contains(MiniPalette.ink));
     });
 
     test('renders both isometric and oblique cameras', () {
@@ -155,7 +162,7 @@ void main() {
       game.update(GameConfig.fixedDt, const InputState(startPressed: true));
       renderer.render(game, 1);
       expect(renderer.fb.pixels.toSet().length, greaterThan(8));
-      expect(renderer.fb.pixels[0], PicoPalette.black, reason: 'HUD strip');
+      expect(renderer.fb.pixels[0], MiniPalette.paper, reason: 'HUD strip');
 
       game.update(GameConfig.fixedDt, const InputState(pausePressed: true));
       renderer.render(game, 1.5);
