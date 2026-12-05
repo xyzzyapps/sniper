@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SNIPER - a miniature pixel duel</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f3ead8;
+      --page-deep: #e5d7bd;
+      --paper: #e4d8c1;
+      --ink: #2a2420;
+      --umber: #4a3a2e;
+      --warm: #776b5c;
+      --brick: #a8553f;
+      --olive: #68713f;
+      --straw: #d8b56a;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 50% 16%, #f9f2e5 0%, var(--page) 48%, var(--page-deep) 100%);
+      color: var(--umber);
+      font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 24px;
+    }
+
+    .cabinet {
+      position: relative;
+      width: fit-content;
+      padding: 8px;
+      background: var(--paper);
+      border: 1px solid var(--umber);
+      border-radius: 3px;
+      box-shadow:
+        0 20px 44px rgba(74, 58, 46, 0.22),
+        0 2px 0 rgba(255, 255, 255, 0.55) inset;
+    }
+
+    canvas {
+      display: block;
+      width: 640px;
+      height: 480px;
+      background: var(--page);
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      outline: none;
+      cursor: crosshair;
+      border: 1px solid rgba(74, 58, 46, 0.22);
+    }
+
+    .caption {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+      max-width: 680px;
+    }
+
+    .title {
+      font-size: 12px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--brick);
+    }
+
+    .subtitle {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--warm);
+    }
+
+    .controls {
+      font-size: 11px;
+      letter-spacing: 0.07em;
+      line-height: 1.9;
+      color: var(--warm);
+      text-transform: uppercase;
+    }
+
+    .controls b {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .controls .sep {
+      color: rgba(74, 58, 46, 0.35);
+      padding: 0 7px;
+    }
+
+    @media (min-width: 1000px) and (min-height: 900px) {
+      canvas { width: 960px; height: 720px; }
+    }
+
+    @media (max-width: 700px), (max-height: 620px) {
+      canvas { width: 480px; height: 360px; }
+      body { padding: 12px; gap: 10px; }
+      .caption { display: none; }
+    }
+
+    @media (max-width: 520px) {
+      canvas { width: 320px; height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="cabinet">
+    <canvas id="screen" width="320" height="240" aria-label="SNIPER game"></canvas>
+  </div>
+  <div class="caption">
+    <div class="title">Sniper :: cover fire</div>
+    <div class="subtitle">A tiny tactical diorama</div>
+    <div class="controls">
+      <b>P1</b> arrows + Z
+      <span class="sep">/</span>
+      <b>P2</b> WASD + Space
+      <span class="sep">/</span>
+      <b>1</b> 2P <b>2</b> CPU
+      <span class="sep">/</span>
+      <b>Enter</b> start
+      <span class="sep">/</span>
+      <b>V</b> view
+      <span class="sep">/</span>
+      <b>F1</b> debug
+      <span class="sep">/</span>
+      <b>M</b> mute
+    </div>
+  </div>
+  <script src="main.dart.js" defer></script>
+</body>
+</html>
