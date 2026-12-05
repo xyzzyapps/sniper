@@ -8,7 +8,7 @@ takes 1.5 seconds to reload, and that gap is the game: move, peek, hide, repeat.
 The default camera is a true isometric diorama with projected diamond tiles and
 extruded stone cover. Pressing `V` switches to the oblique 3/4 overhead view.
 The game renders natively at 320x240 with a 24x20 tile arena (192x160 world
-pixels), then scales by whole numbers in the browser.
+pixels), then scales fluidly in a crisp 4:3 box that fits desktop and mobile.
 
 ![SNIPER title screen](docs/title.png)
 
@@ -22,9 +22,11 @@ the compiled `main.dart.js`, and a `.nojekyll` marker.
 ## Features
 
 - Fixed 320x240 framebuffer, muted 16-colour miniature palette, 8x8 Bayer
-  dithering, 3x5 bitmap font, integer nearest-neighbour scaling and a warm paper
-  page shell.
+  dithering, 3x5 bitmap font, fluid pixelated scaling and a warm paper page
+  shell.
 - Local two-player (shared keyboard) and a cover-aware CPU opponent.
+- Touch layout for phones and tablets: virtual D-pad, FIRE, START, PAUSE, VIEW,
+  MUTE and NEW. Touch defaults to VS CPU, and portrait and landscape both fit.
 - One-hit-kill rounds, first to three, 90-second round clock.
 - A 24x20 tile arena (192x160 world pixels) with procedurally generated,
   mirrored cover: guaranteed cover near both spawns, no opening line of sight,
@@ -48,6 +50,10 @@ The same arena in the optional oblique 3/4 camera:
 ![SNIPER oblique gameplay](docs/oblique.png)
 
 ![Round result](docs/round_over.png)
+
+On touch devices the pad and action buttons appear automatically:
+
+<img src="docs/mobile.png" alt="SNIPER on a phone" width="280">
 
 Eight seeded arenas, showing the paper-and-sage miniature art direction:
 
@@ -92,6 +98,26 @@ Movement is eight-directional and the rifle faces the last movement direction.
 A shot snaps to the opponent when they are within a narrow cone and line of
 sight is clear, so keyboard duels stay about cover and timing rather than pixel
 alignment.
+
+### Touch devices
+
+On a coarse-pointer or touch-capable device, the browser adds a control pad
+below the game (or at the page edges in landscape). Touch starts in **VS CPU**
+mode; the pad drives P1 and the CPU takes the red soldier.
+
+| Action | Touch control |
+| --- | --- |
+| Move / aim | Virtual D-pad |
+| Fire | FIRE |
+| Start / rematch / resume | START |
+| Pause | PAUSE |
+| Camera view | VIEW |
+| Mute | MUTE |
+| New map / restart | NEW |
+
+The pad and FIRE use separate pointers, so they can be held together. On a
+touchscreen laptop you can force the desktop layout with `?touch=0`, or force
+the pad with `?touch=1`.
 
 ## Rules
 
@@ -140,7 +166,7 @@ lib/
       app.dart                fixed-step loop, URL hooks
       audio.dart              Web Audio oscillator SFX
       canvas_view.dart        indexed buffer to RGBA canvas
-      web_input.dart          keyboard bindings
+      web_input.dart          keyboard and touch bindings
 web/
   index.html                  warm paper page shell and card styling
   main.dart                   entry point
@@ -190,6 +216,8 @@ Useful for demos, screenshots and bug reproduction:
 | `?view=iso` | Start in the isometric camera (default). |
 | `?view=3q` | Start in the oblique 3/4 camera. |
 | `?iso=0` | Shorthand for the oblique camera. |
+| `?touch=1` | Force the touch pad and CPU mode. |
+| `?touch=0` | Force the keyboard/desktop layout. |
 
 Example:
 
@@ -211,7 +239,10 @@ http://localhost:8080/?autostart=1&cpu=1&seed=4242&warp=3&view=iso&debug=1
 - camera toggle, deterministic replay of scripted and AI-driven matches.
 
 The browser build is also smoke-tested by compiling with `dart compile js` and
-capturing headless Chrome screenshots of the title, gameplay and round flow.
+capturing headless Chrome screenshots of the title, gameplay, round flow and
+both cameras. Touch layout is checked with Chrome DevTools mobile emulation at
+390x844 portrait and 844x390 landscape, including dispatched pointer events on
+the START and D-pad controls.
 
 ## Technical notes
 
@@ -219,6 +250,12 @@ capturing headless Chrome screenshots of the title, gameplay and round flow.
   at five simulation steps per animation frame.
 - All gameplay lives in `lib/src/core/` and has no browser dependency. The web
   layer only supplies input, audio, and a 320x240 RGBA canvas upload.
+- The page shell sizes the canvas with CSS `min(960px, 100vw - padding,
+  (100dvh - reserved controls) * 4 / 3)`. Touch mode reserves space for the pad
+  in portrait and pins the pad to the page edges in short landscape viewports.
+- Touch buttons are ordinary DOM buttons tracked by pointer ID. They merge into
+  the same `InputState` as the keyboard, so the simulation has no touch-specific
+  code paths.
 - The isometric camera projects the 24x20 collision grid into a diamond:
   `screenX = 148 + (x - y) * 0.78`, `screenY = 41 + (x + y) * 0.54 - z`. Walls,
   rocks, trees and soldiers are depth-sorted by world `x + y`. Boulders and

@@ -748,29 +748,55 @@ class SceneRenderer {
     );
     fb.hline(80, 240, 104, MiniPalette.umber);
 
-    _modeLine('1  TWO PLAYERS', 114, game.mode == GameMode.twoPlayers);
-    _modeLine('2  VS CPU', 132, game.mode == GameMode.vsCpu);
+    if (game.touchMode) {
+      _modeLine('VS CPU', 114, true);
+      BitmapFont.drawCentered(
+        fb,
+        'TOUCH CONTROLS',
+        132,
+        MiniPalette.warmGrey,
+        scale: 2,
+      );
+    } else {
+      _modeLine('1  TWO PLAYERS', 114, game.mode == GameMode.twoPlayers);
+      _modeLine('2  VS CPU', 132, game.mode == GameMode.vsCpu);
+    }
 
     final bool blink = ((time * 2).floor() % 2) == 0;
     BitmapFont.drawCentered(
       fb,
-      'ENTER  START',
+      game.touchMode ? 'TAP START' : 'ENTER  START',
       152,
       blink ? MiniPalette.brick : MiniPalette.olive,
       scale: 2,
     );
-    BitmapFont.drawCentered(
-      fb,
-      'R  NEW MAP    M  ${game.muted ? 'SOUND OFF' : 'SOUND ON'}',
-      172,
-      MiniPalette.warmGrey,
-    );
-    BitmapFont.drawCentered(
-      fb,
-      'P1 ARROWS+Z   P2 WASD+SPACE   V VIEW',
-      182,
-      MiniPalette.warmGrey,
-    );
+    if (game.touchMode) {
+      BitmapFont.drawCentered(
+        fb,
+        'PAD MOVE   FIRE SHOOT',
+        172,
+        MiniPalette.warmGrey,
+      );
+      BitmapFont.drawCentered(
+        fb,
+        'VIEW CAMERA   NEW MAP',
+        182,
+        MiniPalette.warmGrey,
+      );
+    } else {
+      BitmapFont.drawCentered(
+        fb,
+        'R  NEW MAP    M  ${game.muted ? 'SOUND OFF' : 'SOUND ON'}',
+        172,
+        MiniPalette.warmGrey,
+      );
+      BitmapFont.drawCentered(
+        fb,
+        'P1 ARROWS+Z   P2 WASD+SPACE   V VIEW',
+        182,
+        MiniPalette.warmGrey,
+      );
+    }
     BitmapFont.drawCentered(
       fb,
       'SEED ${(game.seed % 100000).toString().padLeft(5, '0')}  '

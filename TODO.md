@@ -1,6 +1,6 @@
 # TODO - SNIPER
 
-Status: complete for v0.5.0
+Status: complete for v0.6.0
 
 ## Phase 1 - Scaffold
 - [x] Create Dart project metadata (`pubspec.yaml`, analysis options, gitignore)
@@ -28,7 +28,7 @@ Status: complete for v0.5.0
 - [x] Visual tuning pass from rendered previews (terrain, overlays, pips, bars)
 
 ## Phase 5 - Web shell
-- [x] Canvas bootstrap, integer nearest-neighbor scaling, warm paper shell
+- [x] Canvas bootstrap, pixelated scaling, warm paper shell
 - [x] Keyboard input bindings (2P and CPU modes)
 - [x] Generated chiptune-style audio (no external assets)
 - [x] Title, round intro, round over, match over, pause screens
@@ -79,7 +79,7 @@ Status: complete for v0.5.0
 - [x] Remove the isometric perimeter rim; keep the ground fade
 - [x] Repaint the HUD as a paper strip and overlays as paper cards with soft shadows
 - [x] Restyle the browser shell as a warm paper page without CRT scanlines
-- [x] Add whole-number canvas scaling breakpoints
+- [x] Add fluid 4:3 canvas sizing (later refined for touch in phase 12)
 - [x] Thin the cover/tree density for the miniature composition
 - [x] Re-render previews, seed sheet and headless Chrome screenshots
 - [x] Update docs/SPEC/README and credit the MIT skill
@@ -110,6 +110,21 @@ Status: complete for v0.5.0
 - [x] Publish the compiled web build to the `gh-pages` branch
 - [x] Enable GitHub Pages and verify the live site
 
+## Phase 12 - Mobile touch support
+- [x] Add virtual D-pad, FIRE and utility buttons to the page shell
+- [x] Wire pointer events with multi-touch pointer tracking
+- [x] Merge touch held state and edge flags into `InputState`
+- [x] Detect coarse pointers / touch points and default to VS CPU
+- [x] Add `?touch=1` and `?touch=0` URL hooks
+- [x] Show touch-specific title copy via `Game.touchMode`
+- [x] Make the canvas fluid 4:3 and height-aware
+- [x] Move controls to the page edges in landscape
+- [x] Add safe-area padding, touch-action and tap-highlight handling
+- [x] Verify 390x844 portrait and 844x390 landscape with mobile emulation
+- [x] Verify START and D-pad through dispatched pointer events
+- [x] Add `docs/mobile.png` and update README/SPEC
+- [x] Run format, analyze, test and JS build
+
 ## Verification snapshot
 - Automated tests: 69 passing.
 - Web bundle: `dart compile js -O2 -o web/main.dart.js web/main.dart` succeeds.
@@ -118,10 +133,12 @@ Status: complete for v0.5.0
 - Visual tools: `tool/render_preview.dart` and `tool/seed_sheet.dart` regenerate PNGs.
 - Dev server: `dart run tool/serve.dart` serves HTML and JS with no-cache headers.
 - Live demo: <https://xyzzyapps.github.io/sniper/> (GitHub Pages, `gh-pages` branch).
-- Commits: v0.2.0 at `5bc2c4e`, v0.3.0 at `121b603`, v0.4.0 at `77baf6a`; v0.5.0 is the current native-resolution release.
+- Mobile: 390x844 portrait and 844x390 landscape verified with Chrome DevTools emulation; touch START and D-pad reached `InputState`.
+- Commits: v0.2.0 at `5bc2c4e`, v0.3.0 at `121b603`, v0.4.0 at `77baf6a`; v0.5.0 is the native-resolution release; v0.6.0 adds mobile touch.
 
 ## Future work
-- Gamepad, mouse aim and touch controls.
+- Gamepad and mouse aim.
+- Touch-swipe aiming and local two-player touch.
 - Online lockstep multiplayer.
 - Destructible cover, grenades and health variants.
 - Campaign progression and more arena themes.

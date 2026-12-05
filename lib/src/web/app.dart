@@ -44,8 +44,22 @@ class SniperApp {
   void start() {
     // Development / demo hooks:
     //   ?autostart=1&cpu=1&seed=1234&debug=1
+    //   ?touch=1 forces the touch layout; ?touch=0 forces desktop layout.
     final Map<String, String> query = _queryParameters();
-    if (query['cpu'] == '1') game.mode = GameMode.vsCpu;
+    final bool touch = _detectTouch(query);
+    game.touchMode = touch;
+    if (touch) {
+      web.document.body?.classList.add('touch');
+    }
+    if (query['cpu'] == '1') {
+      game.mode = GameMode.vsCpu;
+    } else if (query['cpu'] == '0') {
+      game.mode = GameMode.twoPlayers;
+    } else if (touch) {
+      // Touch is a single-player experience: the pad drives P1 and the CPU
+      // takes the red soldier.
+      game.mode = GameMode.vsCpu;
+    }
     if (query['debug'] == '1') game.debug = true;
     if (query['mute'] == '1') game.muted = true;
     final String view = query['view'] ?? '';
@@ -115,6 +129,15 @@ class SniperApp {
     final String search = web.window.location.search;
     if (search.length <= 1) return const <String, String>{};
     return Uri.splitQueryString(search.substring(1));
+  }
+
+  /// Touch is enabled for coarse pointers and touch-capable devices, unless a
+  /// URL hook forces the layout on or off for screenshots and debugging.
+  static bool _detectTouch(Map<String, String> query) {
+    if (query['touch'] == '1') return true;
+    if (query['touch'] == '0') return false;
+    return web.window.matchMedia('(pointer: coarse)').matches ||
+        web.window.navigator.maxTouchPoints > 0;
   }
 
   void _installAudioUnlock() {

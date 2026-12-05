@@ -1,6 +1,6 @@
 # SNIPER - Software Requirements and Architecture Specification
 
-Version: 0.5.0  
+Version: 0.6.0  
 Status: implemented and verified  
 Date: 2026-12-04  
 Audience: maintainers and future implementation agents
@@ -41,7 +41,7 @@ edge that dissolves into the page, soft cast shadows and tiny posed people.
   tiny soldiers, cluster-canopy trees, a warm paper page and chunky pixel text.
 - Work at the miniature art direction's native 320x240 resolution: a 24x20 tile
   arena (192x160 world pixels), a fixed 16-colour miniature palette, 8x8 Bayer
-  dithering, integer nearest-neighbour upscaling and a 3x5 bitmap font.
+  dithering, fluid pixelated upscaling and a 3x5 bitmap font.
 - Deliver a complete duel loop: title, mode select, rounds, score, match end,
   rematch, pause.
 - Generate fair arenas every round, with cover and no opening sightline.
@@ -52,10 +52,10 @@ edge that dissolves into the page, soft cast shadows and tiny posed people.
 
 - Online or network multiplayer.
 - Campaigns, progression, persistence or high-score tables.
-- Gamepad, touch or mouse aiming.
+- Gamepad or mouse aiming.
+- Local two-player touch on one screen; touch is P1 versus CPU.
 - Destructible cover, grenades, melee or health systems.
 - Native PICO-8 `.p8` cartridge export.
-- Mobile-first layout or virtual controls.
 
 ## 3. Glossary
 
@@ -264,12 +264,16 @@ It MUST use the same movement, reload, bullet and cover rules as the player.
 | Arena grid | 24x20 tiles |
 | Tile size | 8 px |
 | Frame rate | fixed 60 simulation ticks/s |
-| Scaling | whole-number CSS nearest-neighbour (320, 480, 640, 960 px) |
-| Page shell | warm paper page, soft card shadow |
+| Scaling | fluid 4:3 CSS, max 960 px wide, pixelated nearest-neighbour |
+| Page shell | warm paper page, soft card shadow, touch pad below or at the edges |
 
-The canvas element is created at 320x240 and stretched with CSS
-`image-rendering: pixelated`. `CanvasView` writes RGBA bytes into an `ImageData`
-and calls `putImageData` once per animation frame.
+The canvas element is created at 320x240 and stretched with CSS to a fluid
+4:3 box. Its width is the smallest of 960 px, the viewport width minus page
+padding, and a height-aware 4:3 fit that leaves room for the caption or touch
+pad. In landscape touch mode the pad and action buttons move to the page edges
+so the field stays large. The canvas uses `image-rendering: pixelated`.
+`CanvasView` writes RGBA bytes into an `ImageData` and calls `putImageData` once
+per animation frame.
 
 ### 5.2 Miniature palette
 
@@ -877,7 +881,7 @@ screenY = originY + (x + y) * scaleY - z + shakeY
 
 ## 11. Input
 
-### 11.1 Bindings
+### 11.1 Keyboard
 
 Physical `KeyboardEvent.code` values are used for layout independence.
 
@@ -898,7 +902,31 @@ Physical `KeyboardEvent.code` values are used for layout independence.
 Game keys call `preventDefault`. Held keys clear on window blur. One-shot flags
 are recorded on the non-repeat keydown and cleared after sampling.
 
-### 11.2 Axis normalisation
+### 11.2 Touch
+
+Touch is enabled when `(pointer: coarse)` matches or the device reports more
+than zero touch points. `?touch=1` and `?touch=0` force the mode on or off. The
+host adds a `touch` class to `<body>`, which reveals the DOM control pad and
+hides the desktop caption. Touch defaults to VS CPU; the pad drives P1 only.
+
+| Function | Touch control |
+| --- | --- |
+| P1 up/down/left/right | Virtual D-pad |
+| P1 fire | Large FIRE button |
+| Start/rematch/resume | START |
+| Pause | PAUSE |
+| Camera view | VIEW |
+| Mute | MUTE |
+| Reseed/restart | NEW |
+
+Each held button records its `pointerId`, so the pad and FIRE can be used at the
+same time. Releases are handled on the button and again on window `pointerup` /
+`pointercancel`; window blur clears every touch state. One-shot buttons feed the
+same `InputState` edge flags as the keyboard and are cleared after sampling. The
+touch controls are styled to match the paper UI, with `touch-action: none` and
+`-webkit-tap-highlight-color: transparent`.
+
+### 11.3 Axis normalisation
 
 Each player's move vector is summed from held keys and normalised. Opposing keys
 cancel. Diagonals are normalised to unit length.
@@ -959,8 +987,9 @@ dart run tool/seed_sheet.dart
 
 `web/main.dart` finds `#screen`, casts it to `HTMLCanvasElement`, constructs
 `SniperApp` and starts the loop. `web/index.html` loads `main.dart.js` with
-`defer`, applies the cabinet, scanline and vignette styling, and documents the
-controls.
+`defer`, applies the warm paper shell, the fluid 4:3 canvas and the touch pad,
+and documents the controls. The compiled build is published from the
+`gh-pages` branch at <https://xyzzyapps.github.io/sniper/>.
 
 ### 13.3 URL parameters
 
@@ -974,6 +1003,7 @@ controls.
 | `mute` | `1` starts muted. |
 | `view` | `iso` or `3q` selects the starting camera. |
 | `iso` | `1` isometric, `0` oblique. |
+| `touch` | `1` forces the touch pad and CPU mode; `0` forces desktop. |
 
 `warp` is intended for screenshots, demos and smoke tests. It advances the real
 simulation, including AI decisions.
@@ -1033,10 +1063,15 @@ Headless Chrome captures:
 /?seed=60117&view=iso
 /?autostart=1&cpu=1&seed=4242&warp=2&view=iso
 /?autostart=1&cpu=1&seed=4242&warp=2&view=3q
+/?touch=1&seed=60117&view=iso
+/?touch=1&autostart=1&cpu=1&seed=4242&view=iso
 ```
 
 The captured images confirm canvas upload, palette conversion, both camera
 projections, layout, HUD, preselected mode and simulated round progression.
+Touch layout is checked at 390x844 portrait and 844x390 landscape using Chrome
+DevTools `Emulation.setDeviceMetricsOverride`. `Input.dispatchMouseEvent` on the
+START and D-pad buttons verifies that DOM pointer events reach `InputState`.
 
 ### 14.4 Manual test checklist
 
@@ -1053,8 +1088,14 @@ projections, layout, HUD, preselected mode and simulated round progression.
 11. F1 shows grid, LOS and timers; F1 hides them.
 12. M mutes; audio unlocks on the first keypress and never throws.
 13. V switches cleanly between isometric and oblique; the title label updates.
-14. Browser resize keeps a crisp, centred 4:3 game at integer scale.
+14. Browser resize keeps a crisp, centred 4:3 game; portrait and landscape both
+    fit without horizontal overflow.
 15. CPU mode advances, takes cover and can win against an idle player.
+16. On a coarse-pointer device the touch pad appears and VS CPU is selected.
+17. Tapping START leaves the title and begins Round 1.
+18. Holding a D-pad direction moves P1; holding FIRE shoots and reloads.
+19. `?touch=1` forces the pad on desktop and `?touch=0` forces the keyboard
+    layout.
 
 ## 15. Tuning constants
 
@@ -1110,7 +1151,8 @@ projections, layout, HUD, preselected mode and simulated round progression.
 
 ## 17. Known limitations
 
-- Local keyboard only; no gamepad, mouse aim, touch or mobile controls.
+- Local keyboard and touch only; no gamepad or mouse aim. Touch is P1 versus
+  CPU, not local two-player on one screen.
 - No online play, lobby, matchmaking or rollback.
 - No destructible cover, grenades, health bars or melee.
 - Arena symmetry is horizontal mirror only. Cover layouts are fair but
@@ -1135,6 +1177,7 @@ projections, layout, HUD, preselected mode and simulated round progression.
 ## 18. Future work
 
 - Gamepad and mouse aim; optional 16-direction or analog aim.
+- Touch-swipe aiming and local two-player touch on one screen.
 - Online duels with deterministic lockstep and rollback.
 - Destructible cover and grenades.
 - Campaign progression, arena themes and weather.
@@ -1145,6 +1188,27 @@ projections, layout, HUD, preselected mode and simulated round progression.
 - Music and richer sound design.
 
 ## 19. Change log
+
+### 0.6.0 - 2026-12-05
+
+- Added a touch layout: virtual D-pad, FIRE, START, PAUSE, VIEW, MUTE and NEW
+  buttons, shown when a coarse pointer or touch points are detected.
+- Touch defaults to VS CPU; P1 is driven by the pad and the CPU controls red.
+- Added multi-touch pointer tracking so movement and fire can be held together,
+  with window-level release handling and window-blur cleanup.
+- Added `?touch=1` / `?touch=0` URL hooks for forcing the touch or desktop
+  layout.
+- Made the canvas fluid 4:3 instead of fixed 320/480/640/960 widths. The shell
+  is capped at 960 px and height-aware so it fits portrait and landscape.
+- Landscape touch mode moves the pad and action buttons to the page edges so
+  the battlefield stays large.
+- Added touch-specific title copy (`VS CPU`, `TOUCH CONTROLS`, `TAP START`) and
+  the `Game.touchMode` presentation flag.
+- Added safe-area padding, `touch-action: none`, tap-highlight suppression and
+  a theme colour.
+- Verified 390x844 portrait and 844x390 landscape layouts with Chrome DevTools
+  mobile emulation, including a dispatched touch START and D-pad hold.
+- 69 automated tests still passing.
 
 ### 0.5.0 - 2026-12-04
 

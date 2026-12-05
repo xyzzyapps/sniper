@@ -35,6 +35,10 @@ class Game {
   bool debug = false;
   bool muted = false;
 
+  /// True when the web host detected a coarse-pointer device. The title screen
+  /// uses this to show touch-specific copy instead of keyboard bindings.
+  bool touchMode = false;
+
   /// Accumulated wall-clock time for cosmetic animation.
   double clock = 0;
 
