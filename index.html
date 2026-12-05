@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3ead8">
   <title>SNIPER - a miniature pixel duel</title>
   <style>
     :root {
@@ -16,6 +17,9 @@
       --brick: #a8553f;
       --olive: #68713f;
       --straw: #d8b56a;
+      --page-pad: 24px;
+      --reserve: 150px;
+      --btn: 54px;
     }
 
     * { box-sizing: border-box; }
@@ -27,21 +31,34 @@
       color: var(--umber);
       font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
 
     body {
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 16px;
-      padding: 24px;
+      gap: 14px;
+      padding: var(--page-pad);
+      padding-bottom: max(var(--page-pad), env(safe-area-inset-bottom));
+      overscroll-behavior: none;
+    }
+
+    .game-shell {
+      width: min(960px, calc(100vw - var(--page-pad) * 2), calc((100vh - var(--reserve)) * 4 / 3));
+      width: min(960px, calc(100vw - var(--page-pad) * 2), calc((100dvh - var(--reserve)) * 4 / 3));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
     }
 
     .cabinet {
-      position: relative;
-      width: fit-content;
+      width: 100%;
       padding: 8px;
       background: var(--paper);
       border: 1px solid var(--umber);
@@ -53,14 +70,16 @@
 
     canvas {
       display: block;
-      width: 640px;
-      height: 480px;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
       background: var(--page);
       image-rendering: pixelated;
       image-rendering: crisp-edges;
       outline: none;
       cursor: crosshair;
       border: 1px solid rgba(74, 58, 46, 0.22);
+      touch-action: none;
     }
 
     .caption {
@@ -104,25 +123,217 @@
       padding: 0 7px;
     }
 
-    @media (min-width: 1000px) and (min-height: 900px) {
-      canvas { width: 960px; height: 720px; }
+    /* ---------------------------------------------------------------------
+       Touch controls
+       --------------------------------------------------------------------- */
+
+    .touch-controls {
+      display: none;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 2px;
+      touch-action: none;
     }
 
-    @media (max-width: 700px), (max-height: 620px) {
-      canvas { width: 480px; height: 360px; }
-      body { padding: 12px; gap: 10px; }
-      .caption { display: none; }
+    body.touch .touch-controls {
+      display: flex;
     }
 
-    @media (max-width: 520px) {
-      canvas { width: 320px; height: 240px; }
+    body.touch .caption {
+      display: none;
+    }
+
+    body.touch {
+      --page-pad: 12px;
+      --reserve: 180px;
+      --btn: 50px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, var(--btn));
+      grid-template-rows: repeat(3, var(--btn));
+      gap: 4px;
+      flex: none;
+    }
+
+    .dpad .up { grid-column: 2; grid-row: 1; }
+    .dpad .left { grid-column: 1; grid-row: 2; }
+    .dpad .right { grid-column: 3; grid-row: 2; }
+    .dpad .down { grid-column: 2; grid-row: 3; }
+
+    .dpad-center {
+      grid-column: 2;
+      grid-row: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dpad-center::after {
+      content: "";
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: rgba(74, 58, 46, 0.22);
+    }
+
+    .tbtn {
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1px solid var(--umber);
+      border-radius: 6px;
+      background: var(--paper);
+      color: var(--umber);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      min-width: 0;
+      box-shadow: 0 2px 0 rgba(74, 58, 46, 0.35);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tbtn:active {
+      transform: translateY(2px);
+      box-shadow: none;
+      background: var(--page-deep);
+    }
+
+    .touch-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      flex: none;
+    }
+
+    .tbtn.fire {
+      width: calc(var(--btn) * 1.6);
+      height: calc(var(--btn) * 1.6);
+      border-radius: 50%;
+      background: var(--brick);
+      border-color: var(--brick);
+      color: var(--page);
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      box-shadow: 0 3px 0 rgba(74, 58, 46, 0.45);
+    }
+
+    .touch-util {
+      display: grid;
+      grid-template-columns: repeat(3, auto);
+      gap: 5px;
+    }
+
+    .tbtn.small {
+      height: 32px;
+      min-width: calc(var(--btn) * 0.94);
+      padding: 0 6px;
+      font-size: 9px;
+      letter-spacing: 0.03em;
+    }
+
+    .tbtn.small.start {
+      background: var(--olive);
+      border-color: var(--olive);
+      color: var(--page);
+    }
+
+    .tbtn.small.start:active {
+      background: var(--umber);
+    }
+
+    @media (max-width: 380px) {
+      body.touch {
+        --btn: 44px;
+      }
+
+      .tbtn.small {
+        min-width: 41px;
+        font-size: 8px;
+      }
+    }
+
+    /* Landscape phones: keep the field large and place the controls at the
+       page edges instead of stacking them below the game. */
+    @media (orientation: landscape) and (max-height: 560px) {
+      body.touch {
+        padding: 8px;
+      }
+
+      body.touch .game-shell {
+        width: 100vw;
+        height: calc(100dvh - 16px);
+        justify-content: center;
+      }
+
+      body.touch .cabinet {
+        width: min(calc(100vw - 360px), calc((100dvh - 24px) * 4 / 3));
+      }
+
+      body.touch .touch-controls {
+        position: fixed;
+        inset: 0;
+        display: block;
+        width: auto;
+        padding: 0;
+        pointer-events: none;
+      }
+
+      body.touch .dpad {
+        position: absolute;
+        left: 10px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        pointer-events: auto;
+      }
+
+      body.touch .touch-actions {
+        position: absolute;
+        right: 10px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        pointer-events: auto;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="cabinet">
-    <canvas id="screen" width="320" height="240" aria-label="SNIPER game"></canvas>
+  <div class="game-shell">
+    <div class="cabinet">
+      <canvas id="screen" width="320" height="240" aria-label="SNIPER game"></canvas>
+    </div>
+
+    <div class="touch-controls" aria-label="Touch controls">
+      <div class="dpad" role="group" aria-label="Movement">
+        <button class="tbtn up" id="touch-up" type="button" aria-label="Move up">&#9650;</button>
+        <button class="tbtn left" id="touch-left" type="button" aria-label="Move left">&#9664;</button>
+        <span class="dpad-center" aria-hidden="true"></span>
+        <button class="tbtn right" id="touch-right" type="button" aria-label="Move right">&#9654;</button>
+        <button class="tbtn down" id="touch-down" type="button" aria-label="Move down">&#9660;</button>
+      </div>
+
+      <div class="touch-actions">
+        <button class="tbtn fire" id="touch-fire" type="button" aria-label="Fire">FIRE</button>
+        <div class="touch-util">
+          <button class="tbtn small start" id="touch-start" type="button">START</button>
+          <button class="tbtn small" id="touch-view" type="button">VIEW</button>
+          <button class="tbtn small" id="touch-pause" type="button">PAUSE</button>
+          <button class="tbtn small" id="touch-mute" type="button">MUTE</button>
+          <button class="tbtn small" id="touch-map" type="button">NEW</button>
+        </div>
+      </div>
+    </div>
   </div>
+
   <div class="caption">
     <div class="title">Sniper :: cover fire</div>
     <div class="subtitle">A tiny tactical diorama</div>
@@ -142,6 +353,7 @@
       <b>M</b> mute
     </div>
   </div>
+
   <script src="main.dart.js" defer></script>
 </body>
 </html>
