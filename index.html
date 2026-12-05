@@ -20,6 +20,8 @@
       --page-pad: 24px;
       --reserve: 150px;
       --btn: 54px;
+      --stick: 150px;
+      --knob: 56px;
     }
 
     * { box-sizing: border-box; }
@@ -149,35 +151,79 @@
       --page-pad: 12px;
       --reserve: 180px;
       --btn: 50px;
+      --stick: 148px;
+      --knob: 56px;
     }
 
-    .dpad {
-      display: grid;
-      grid-template-columns: repeat(3, var(--btn));
-      grid-template-rows: repeat(3, var(--btn));
-      gap: 4px;
+    .stick-wrap {
       flex: none;
-    }
-
-    .dpad .up { grid-column: 2; grid-row: 1; }
-    .dpad .left { grid-column: 1; grid-row: 2; }
-    .dpad .right { grid-column: 3; grid-row: 2; }
-    .dpad .down { grid-column: 2; grid-row: 3; }
-
-    .dpad-center {
-      grid-column: 2;
-      grid-row: 2;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
-    .dpad-center::after {
-      content: "";
-      width: 12px;
-      height: 12px;
+    .stick {
+      position: relative;
+      width: var(--stick);
+      height: var(--stick);
       border-radius: 50%;
-      background: rgba(74, 58, 46, 0.22);
+      background: var(--paper);
+      border: 1px solid var(--umber);
+      box-shadow:
+        0 2px 0 rgba(74, 58, 46, 0.35),
+        inset 0 0 0 7px rgba(74, 58, 46, 0.06);
+      touch-action: none;
+    }
+
+    .stick::before,
+    .stick::after {
+      content: "";
+      position: absolute;
+      background: rgba(74, 58, 46, 0.16);
+      pointer-events: none;
+    }
+
+    .stick::before {
+      left: 50%;
+      top: 15%;
+      bottom: 15%;
+      width: 1px;
+      transform: translateX(-50%);
+    }
+
+    .stick::after {
+      top: 50%;
+      left: 15%;
+      right: 15%;
+      height: 1px;
+      transform: translateY(-50%);
+    }
+
+    .stick.active {
+      background: var(--page-deep);
+    }
+
+    .stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: var(--knob);
+      height: var(--knob);
+      margin-left: calc(var(--knob) / -2);
+      margin-top: calc(var(--knob) / -2);
+      border-radius: 50%;
+      background: var(--warm);
+      border: 1px solid var(--umber);
+      box-shadow:
+        0 3px 0 rgba(74, 58, 46, 0.35),
+        inset 0 2px 0 rgba(255, 255, 255, 0.3);
+      pointer-events: none;
+      transition: transform 80ms ease-out;
+    }
+
+    .stick.active .stick-knob {
+      background: var(--umber);
+      transition: none;
     }
 
     .tbtn {
@@ -256,6 +302,8 @@
     @media (max-width: 380px) {
       body.touch {
         --btn: 44px;
+        --stick: 132px;
+        --knob: 48px;
       }
 
       .tbtn.small {
@@ -290,7 +338,7 @@
         pointer-events: none;
       }
 
-      body.touch .dpad {
+      body.touch .stick-wrap {
         position: absolute;
         left: 10px;
         bottom: max(10px, env(safe-area-inset-bottom));
@@ -313,12 +361,10 @@
     </div>
 
     <div class="touch-controls" aria-label="Touch controls">
-      <div class="dpad" role="group" aria-label="Movement">
-        <button class="tbtn up" id="touch-up" type="button" aria-label="Move up">&#9650;</button>
-        <button class="tbtn left" id="touch-left" type="button" aria-label="Move left">&#9664;</button>
-        <span class="dpad-center" aria-hidden="true"></span>
-        <button class="tbtn right" id="touch-right" type="button" aria-label="Move right">&#9654;</button>
-        <button class="tbtn down" id="touch-down" type="button" aria-label="Move down">&#9660;</button>
+      <div class="stick-wrap" role="group" aria-label="Movement joystick">
+        <div class="stick" id="touch-stick" aria-label="Movement joystick">
+          <span class="stick-knob" id="touch-knob" aria-hidden="true"></span>
+        </div>
       </div>
 
       <div class="touch-actions">
