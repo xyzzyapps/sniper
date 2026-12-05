@@ -107,6 +107,8 @@ Status: complete for v0.5.0
 - [x] Copyright notice uses the git author identity (Xyzzy Apps)
 - [x] Document the license in README and SPEC
 - [x] Create the GitHub repository and push `master`
+- [x] Publish the compiled web build to the `gh-pages` branch
+- [x] Enable GitHub Pages and verify the live site
 
 ## Verification snapshot
 - Automated tests: 69 passing.
@@ -115,6 +117,7 @@ Status: complete for v0.5.0
 - AI: debug screenshot after 20 simulated seconds showed CPU scoring on the larger arena; AI-vs-AI soak passes.
 - Visual tools: `tool/render_preview.dart` and `tool/seed_sheet.dart` regenerate PNGs.
 - Dev server: `dart run tool/serve.dart` serves HTML and JS with no-cache headers.
+- Live demo: <https://xyzzyapps.github.io/sniper/> (GitHub Pages, `gh-pages` branch).
 - Commits: v0.2.0 at `5bc2c4e`, v0.3.0 at `121b603`, v0.4.0 at `77baf6a`; v0.5.0 is the current native-resolution release.
 
 ## Future work

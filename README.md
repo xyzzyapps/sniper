@@ -12,6 +12,13 @@ pixels), then scales by whole numbers in the browser.
 
 ![SNIPER title screen](docs/title.png)
 
+## Play online
+
+<https://xyzzyapps.github.io/sniper/>
+
+The browser build is published from the `gh-pages` branch: `index.html`,
+the compiled `main.dart.js`, and a `.nojekyll` marker.
+
 ## Features
 
 - Fixed 320x240 framebuffer, muted 16-colour miniature palette, 8x8 Bayer

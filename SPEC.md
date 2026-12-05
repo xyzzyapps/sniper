@@ -1239,3 +1239,7 @@ Noncommercial use, study, modification and sharing are permitted. Commercial
 use requires a separate license from Xyzzy Apps (xyzzyapps@gmail.com). The full
 terms are in [`LICENSE`](LICENSE). PolyForm Noncommercial is not an OSI
 open-source license.
+
+A compiled browser build is published from the `gh-pages` branch at
+<https://xyzzyapps.github.io/sniper/>. The branch contains only `index.html`,
+`main.dart.js` and `.nojekyll`; the source of truth remains `master`.
