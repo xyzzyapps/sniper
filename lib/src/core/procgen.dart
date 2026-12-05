@@ -59,23 +59,25 @@ abstract final class LevelGenerator {
     }
 
     // Spawn row is mirrored so both players always have the same sight lines.
-    final int spawnRow = 4 + rng.range(0, 6); // 4..9
+    final int spawnRow = height ~/ 2 - 4 + rng.range(0, 9);
 
     _buildCentralRuin(tiles, rng, spawnRow);
 
-    // Mirrored rock clusters on the left half.
-    final int clusterCount = 2 + rng.range(0, 3); // 2..4 per half
+    // Mirrored rock clusters on the left half. The larger arena needs denser
+    // cover so the centre does not become one long open lane.
+    final int halfWidth = width ~/ 2;
+    final int clusterCount = 9 + rng.range(0, 5); // 9..13 per half
     for (int i = 0; i < clusterCount; i++) {
-      final int tx = 1 + rng.range(0, 6); // 1..6
-      final int ty = 1 + rng.range(0, height - 2); // 1..12
-      final int shape = rng.range(0, 4);
+      final int tx = 1 + rng.range(0, halfWidth - 2);
+      final int ty = 1 + rng.range(0, height - 2);
+      final int shape = rng.range(0, 5);
       _placeRockShape(tiles, tx, ty, shape);
     }
 
     // A few trees, mirrored.
-    final int treeCount = 1 + (rng.chance(0.25) ? 1 : 0);
+    final int treeCount = 1 + (rng.chance(0.3) ? 1 : 0);
     for (int i = 0; i < treeCount; i++) {
-      final int tx = 1 + rng.range(0, 6);
+      final int tx = 1 + rng.range(0, halfWidth - 2);
       final int ty = 2 + rng.range(0, height - 4);
       _setMirrored(tiles, tx, ty, Tile.tree, onlyOnFloor: true);
     }
@@ -101,45 +103,45 @@ abstract final class LevelGenerator {
   /// Central ruin: built on the left half and mirrored, which leaves a
   /// symmetric gate around the middle of the arena.
   static void _buildCentralRuin(List<int> tiles, Rng rng, int row) {
+    final int blockerX = width ~/ 2 - 2;
     int style = rng.range(0, 4);
-    if (style == 3 && (row < 4 || row > 9)) {
+    if (style == 3 && (row < 4 || row > height - 5)) {
       // The compound needs two rows of clearance above and below.
       style = 1;
     }
     final List<Vec2> cells = <Vec2>[];
 
     // Always block the straight spawn-to-spawn line.
-    cells.add(Vec2(6, row.toDouble()));
+    cells.add(Vec2(blockerX.toDouble(), row.toDouble()));
 
     switch (style) {
       case 0:
         // Long broken wall.
         for (int dy = -2; dy <= 2; dy++) {
           if (dy == 1) continue;
-          cells.add(Vec2(6, (row + dy).toDouble()));
+          cells.add(Vec2(blockerX.toDouble(), (row + dy).toDouble()));
         }
       case 1:
         // Angled bunker.
         for (int dy = -2; dy <= 2; dy++) {
           if (dy == 0) continue;
-          cells.add(Vec2(6, (row + dy).toDouble()));
+          cells.add(Vec2(blockerX.toDouble(), (row + dy).toDouble()));
         }
-        cells.add(Vec2(5, (row - 3).toDouble()));
-        cells.add(Vec2(5, (row + 3).toDouble()));
+        cells.add(Vec2((blockerX - 1).toDouble(), (row - 3).toDouble()));
+        cells.add(Vec2((blockerX - 1).toDouble(), (row + 3).toDouble()));
       case 2:
         // Gate posts.
-        cells.add(Vec2(6, (row - 2).toDouble()));
-        cells.add(Vec2(6, (row + 2).toDouble()));
-        cells.add(Vec2(5, (row - 3).toDouble()));
-        cells.add(Vec2(5, (row + 3).toDouble()));
+        cells.add(Vec2(blockerX.toDouble(), (row - 2).toDouble()));
+        cells.add(Vec2(blockerX.toDouble(), (row + 2).toDouble()));
+        cells.add(Vec2((blockerX - 1).toDouble(), (row - 3).toDouble()));
+        cells.add(Vec2((blockerX - 1).toDouble(), (row + 3).toDouble()));
       case 3:
         // Rectangular compound: side walls plus top and bottom walls, with a
-        // central gate and boulder. This is the closest layout to the
-        // reference ruin.
+        // central gate and boulder.
         for (int dy = -1; dy <= 1; dy++) {
-          cells.add(Vec2(5, (row + dy).toDouble()));
+          cells.add(Vec2((blockerX - 1).toDouble(), (row + dy).toDouble()));
         }
-        for (int dx = 5; dx <= 6; dx++) {
+        for (int dx = blockerX - 1; dx <= blockerX; dx++) {
           cells.add(Vec2(dx.toDouble(), (row - 2).toDouble()));
           cells.add(Vec2(dx.toDouble(), (row + 2).toDouble()));
         }
@@ -149,12 +151,12 @@ abstract final class LevelGenerator {
       final int tx = cell.x.toInt();
       final int ty = cell.y.toInt();
       if (ty < 2 || ty > height - 3) continue;
-      if (tx < 1 || tx > 6) continue;
+      if (tx < 1 || tx > width ~/ 2 - 1) continue;
       _setMirrored(tiles, tx, ty, Tile.wall, onlyOnFloor: true);
     }
 
     if (style == 3) {
-      _setMirrored(tiles, 7, row, Tile.rock, onlyOnFloor: true);
+      _setMirrored(tiles, blockerX + 1, row, Tile.rock, onlyOnFloor: true);
     }
   }
 
@@ -167,8 +169,15 @@ abstract final class LevelGenerator {
         offsets = <Vec2>[Vec2.zero, const Vec2(1, 0)];
       case 2:
         offsets = <Vec2>[Vec2.zero, const Vec2(0, 1)];
-      default:
+      case 3:
         offsets = <Vec2>[Vec2.zero, const Vec2(0, 1), const Vec2(1, 1)];
+      default:
+        offsets = <Vec2>[
+          Vec2.zero,
+          const Vec2(1, 0),
+          const Vec2(0, 1),
+          const Vec2(1, 1),
+        ];
     }
     for (final Vec2 offset in offsets) {
       final int x = tx + offset.x.toInt();
@@ -225,7 +234,7 @@ abstract final class LevelGenerator {
       DecorKind.bones,
     ];
 
-    for (int i = 0; i < 26; i++) {
+    for (int i = 0; i < 70; i++) {
       final int tx = 1 + rng.range(0, width - 2);
       final int ty = 1 + rng.range(0, height - 2);
       if (tiles[_index(tx, ty)] != Tile.floor.index) continue;
@@ -259,7 +268,7 @@ abstract final class LevelGenerator {
         if (level.isSolidTile(tx, ty)) interiorCover++;
       }
     }
-    if (interiorCover < 14 || interiorCover > 88) return false;
+    if (interiorCover < 40 || interiorCover > 150) return false;
 
     // Both spawns must have at least two exits.
     if (_openNeighbours(level, colA, rowA) < 2) return false;
@@ -275,8 +284,10 @@ abstract final class LevelGenerator {
     // Both soldiers must be able to walk to each other.
     if (!_isConnected(level, colA, rowA, colB, rowB)) return false;
 
-    // Reject arenas where one side is a huge open field (boring duels).
-    if (_openAreaRatio(level) > 0.78) return false;
+    // Reject arenas where one side is a huge open field (boring duels). The
+    // larger 24x20 arena tolerates a little more open space than the old
+    // 16x14 layout while still keeping cover density meaningful.
+    if (_openAreaRatio(level) > 0.86) return false;
 
     return true;
   }
@@ -356,18 +367,28 @@ abstract final class LevelGenerator {
       tiles[_index(width - 1, ty)] = Tile.wall.index;
     }
 
-    const int row = 7;
+    final int row = height ~/ 2;
+    final int blockerX = width ~/ 2 - 2;
     for (int dy = -2; dy <= 2; dy++) {
-      _setMirrored(tiles, 6, row + dy, Tile.wall);
+      _setMirrored(tiles, blockerX, row + dy, Tile.wall);
     }
-    _setMirrored(tiles, 4, 4, Tile.rock);
-    _setMirrored(tiles, 4, 9, Tile.rock);
-    _setMirrored(tiles, 3, 4, Tile.rock);
-    _setMirrored(tiles, 3, 9, Tile.rock);
-    _setMirrored(tiles, 7, 2, Tile.tree);
-    _setMirrored(tiles, 7, 11, Tile.tree);
-    _setMirrored(tiles, 5, 5, Tile.wall);
-    _setMirrored(tiles, 5, 8, Tile.wall);
+    _setMirrored(tiles, 4, 5, Tile.rock);
+    _setMirrored(tiles, 4, height - 6, Tile.rock);
+    _setMirrored(tiles, 5, 5, Tile.rock);
+    _setMirrored(tiles, 3, 6, Tile.rock);
+    _setMirrored(tiles, 3, height - 7, Tile.rock);
+    _setMirrored(tiles, blockerX - 1, 4, Tile.rock);
+    _setMirrored(tiles, blockerX - 1, height - 5, Tile.rock);
+    _setMirrored(tiles, blockerX - 2, 6, Tile.rock);
+    _setMirrored(tiles, blockerX - 2, height - 7, Tile.rock);
+    _setMirrored(tiles, blockerX - 2, 3, Tile.tree);
+    _setMirrored(tiles, blockerX - 2, height - 4, Tile.tree);
+    _setMirrored(tiles, 7, 4, Tile.tree);
+    _setMirrored(tiles, 7, height - 5, Tile.tree);
+    _setMirrored(tiles, blockerX - 1, row - 3, Tile.wall);
+    _setMirrored(tiles, blockerX - 1, row + 3, Tile.wall);
+    _setMirrored(tiles, 6, row - 2, Tile.rock);
+    _setMirrored(tiles, 6, row + 2, Tile.rock);
     _clearSpawn(tiles, 2, row);
     _clearSpawn(tiles, width - 3, row);
 

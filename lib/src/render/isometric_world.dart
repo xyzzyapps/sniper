@@ -15,11 +15,12 @@ import 'package:sniper/src/render/sprites.dart';
 
 /// Miniature isometric world renderer.
 ///
-/// World coordinates stay in the same 128x112 pixel arena used by the
-/// simulation. They are projected onto a small diamond diorama with:
+/// World coordinates stay in the [GameConfig.arenaWidth] x
+/// [GameConfig.arenaHeight] pixel arena used by the simulation. They are
+/// projected onto a diamond diorama with:
 ///
-///   screenX = originX + (x - y) * 0.47
-///   screenY = originY + (x + y) * 0.32 - z
+///   screenX = originX + (x - y) * 0.78
+///   screenY = originY + (x + y) * 0.54 - z
 ///
 /// Depth sorting uses world (x + y), so cover and soldiers occlude correctly
 /// as the camera looks from the south. The ground edge dissolves into the warm
@@ -29,13 +30,12 @@ class IsometricWorld {
 
   final Framebuffer fb;
 
-  static const double scaleX = 0.49;
-  static const double scaleY = 0.36;
-  static const double originX = 61;
-  static const double originY = 32;
+  static const double scaleX = 0.78;
+  static const double scaleY = 0.54;
+  static const double originX = 148;
+  static const double originY = 41;
 
-  static const double wallHeight = 10;
-  static const double rockHeight = 4;
+  static const double wallHeight = 18;
 
   int _ox = 0;
   int _oy = 0;
@@ -95,33 +95,35 @@ class IsometricWorld {
     _oy += 6;
     final List<int> xs = <int>[
       _px(0, 0),
-      _px(128, 0),
-      _px(128, 112),
-      _px(0, 112),
+      _px(GameConfig.arenaWidth.toDouble(), 0),
+      _px(GameConfig.arenaWidth.toDouble(), GameConfig.arenaHeight.toDouble()),
+      _px(0, GameConfig.arenaHeight.toDouble()),
     ];
     final List<int> ys = <int>[
       _py(0, 0),
-      _py(128, 0),
-      _py(128, 112),
-      _py(0, 112),
+      _py(GameConfig.arenaWidth.toDouble(), 0),
+      _py(GameConfig.arenaWidth.toDouble(), GameConfig.arenaHeight.toDouble()),
+      _py(0, GameConfig.arenaHeight.toDouble()),
     ];
     _ox -= 4;
     _oy -= 6;
-    _fillDiamondDither(xs, ys, MiniPalette.paper, 8);
+    _fillDiamondDither(xs, ys, MiniPalette.paper, 10);
   }
 
   void _drawGround(Level level) {
+    const double arenaW = GameConfig.arenaWidth * 1.0;
+    const double arenaH = GameConfig.arenaHeight * 1.0;
     final List<int> xs = <int>[
       _px(0, 0),
-      _px(128, 0),
-      _px(128, 112),
-      _px(0, 112),
+      _px(arenaW, 0),
+      _px(arenaW, arenaH),
+      _px(0, arenaH),
     ];
     final List<int> ys = <int>[
       _py(0, 0),
-      _py(128, 0),
-      _py(128, 112),
-      _py(0, 112),
+      _py(arenaW, 0),
+      _py(arenaW, arenaH),
+      _py(0, arenaH),
     ];
 
     final int minX = xs.reduce(math.min);
@@ -136,30 +138,31 @@ class IsometricWorld {
         final double v = (sy - (originY + _oy)) / scaleY;
         final double wx = (u + v) / 2;
         final double wy = (v - u) / 2;
-        if (wx < 0 || wy < 0 || wx >= 128 || wy >= 112) continue;
+        if (wx < 0 || wy < 0 || wx >= arenaW || wy >= arenaH) continue;
 
         // Dissolve the ground edge into the page with an organic wobble and a
         // wide 8x8 dither fade.
         final double wobble =
-            math.sin(wx * 0.11 + wy * 0.07 + seed * 0.0001) * 1.2 +
-            math.sin(wx * 0.047 - wy * 0.13 + seed * 0.0007) * 1.5;
+            math.sin(wx * 0.07 + wy * 0.05 + seed * 0.0001) * 1.8 +
+            math.sin(wx * 0.031 - wy * 0.089 + seed * 0.0007) * 2.2;
         final double edge =
-            math.min(math.min(wx, 128 - wx), math.min(wy, 112 - wy)) + wobble;
-        if (edge < 9) {
+            math.min(math.min(wx, arenaW - wx), math.min(wy, arenaH - wy)) +
+            wobble;
+        if (edge < 13) {
           final int noise =
-              (_hash((wx / 5).floor(), (wy / 5).floor(), seed + 13) % 17) - 8;
-          final int threshold = ((edge / 9) * 64 + noise).round().clamp(0, 64);
+              (_hash((wx / 6).floor(), (wy / 6).floor(), seed + 13) % 17) - 8;
+          final int threshold = ((edge / 13) * 64 + noise).round().clamp(0, 64);
           if (fb.bayer8At(sx, sy) >= threshold) continue;
         }
 
         final int cell = fb.bayer8At(sx, sy);
-        final int patch = _hash((wx / 16).floor(), (wy / 16).floor(), seed) % 4;
+        final int patch = _hash((wx / 20).floor(), (wy / 20).floor(), seed) % 4;
         int color = MiniPalette.sage;
-        if (cell < 24) color = MiniPalette.paleSage;
-        if (patch == 0 && cell < 12) color = MiniPalette.olive;
-        if (patch == 1 && cell < 6) color = MiniPalette.sage;
-        if (patch == 2 && cell < 10) color = MiniPalette.straw;
-        if (edge < 10 && color == MiniPalette.olive) {
+        if (cell < 14) color = MiniPalette.paleSage;
+        if (patch == 0 && cell < 7) color = MiniPalette.olive;
+        if (patch == 1 && cell < 4) color = MiniPalette.sage;
+        if (patch == 2 && cell < 5) color = MiniPalette.straw;
+        if (edge < 14 && color == MiniPalette.olive) {
           color = MiniPalette.sage;
         }
         fb.pset(sx, sy, color);
@@ -173,14 +176,14 @@ class IsometricWorld {
         final double v = (sy - (originY + _oy)) / scaleY;
         final double wx = (u + v) / 2;
         final double wy = (v - u) / 2;
-        if (wx < 2 || wy < 2 || wx >= 126 || wy >= 110) continue;
+        if (wx < 3 || wy < 3 || wx >= arenaW - 3 || wy >= arenaH - 3) continue;
         final double edge = math.min(
-          math.min(wx, 128 - wx),
-          math.min(wy, 112 - wy),
+          math.min(wx, arenaW - wx),
+          math.min(wy, arenaH - wy),
         );
-        if (edge < 8) continue;
+        if (edge < 12) continue;
         final int h = _hash(wx.floor(), wy.floor(), seed + 31);
-        if (h % 71 == 0) {
+        if (h % 97 == 0) {
           fb.pset(sx, sy, MiniPalette.oliveDark);
           fb.pset(sx + 1, sy - 1, MiniPalette.oliveDark);
         }
@@ -245,7 +248,7 @@ class IsometricWorld {
       for (int tx = 0; tx < level.width; tx++) {
         final Tile tile = level.tileAt(tx, ty);
         if (tile == Tile.floor) continue;
-        final double depth = (tx + ty + 1) * 8.0;
+        final double depth = (tx + ty + 1) * GameConfig.tileSize.toDouble();
         if (tile == Tile.wall) {
           // The playable border is invisible in the miniature view; the ground
           // dissolves into the page instead of ending in a hard rim.
@@ -307,13 +310,14 @@ class IsometricWorld {
   // ---------------------------------------------------------------------------
 
   void _drawWallBlock(int tx, int ty) {
-    final double x0 = tx * 8.0;
-    final double y0 = ty * 8.0;
-    final double x1 = x0 + 8;
-    final double y1 = y0 + 8;
+    const double tile = GameConfig.tileSize * 1.0;
+    final double x0 = tx * tile;
+    final double y0 = ty * tile;
+    final double x1 = x0 + tile;
+    final double y1 = y0 + tile;
 
     // Ruined tops vary a little between neighbouring blocks.
-    final double h = wallHeight + ((((tx * 7 + ty * 13) & 3) - 1) * 0.6);
+    final double h = wallHeight + ((((tx * 7 + ty * 13) & 3) - 1) * 1.1);
 
     // Base corners.
     final int p00x = _px(x0, y0), p00y = _py(x0, y0);
@@ -329,26 +333,26 @@ class IsometricWorld {
 
     // Soft cast shadow to the south-east. Two Bayer layers make a diffuse edge.
     _fillQuadDither(
-      p01x + 2,
-      p01y + 2,
-      p11x + 2,
-      p11y + 2,
-      p10x + 3,
-      p10y + 3,
-      p00x + 3,
-      p00y + 3,
+      p01x + 3,
+      p01y + 4,
+      p11x + 3,
+      p11y + 4,
+      p10x + 5,
+      p10y + 6,
+      p00x + 5,
+      p00y + 6,
       MiniPalette.umber,
       10,
     );
     _fillQuadDither(
-      p01x + 3,
-      p01y + 3,
-      p11x + 3,
-      p11y + 3,
-      p10x + 4,
-      p10y + 4,
-      p00x + 4,
-      p00y + 4,
+      p01x + 5,
+      p01y + 6,
+      p11x + 5,
+      p11y + 6,
+      p10x + 7,
+      p10y + 8,
+      p00x + 7,
+      p00y + 8,
       MiniPalette.umber,
       4,
     );
@@ -426,19 +430,21 @@ class IsometricWorld {
       10,
     );
 
-    // Brick seams, windows and moss. The faces are only a few pixels wide at
-    // this scale, so a single horizontal seam reads cleaner than a full grid.
-    _faceSeam(x0, y1, x1, y1, h, 0.5);
-    _faceSeam(x1, y1, x1, y0, h, 0.5);
+    // Brick seams, windows and moss. Two offset seams suggest courses without
+    // turning the narrow face into visual noise.
+    _faceSeam(x0, y1, x1, y1, h, 0.34);
+    _faceSeam(x0, y1, x1, y1, h, 0.68);
+    _faceSeam(x1, y1, x1, y0, h, 0.34);
+    _faceSeam(x1, y1, x1, y0, h, 0.68);
     if (((tx * 7 + ty * 13) & 3) == 0) {
-      _psetWorld(x0 + 5, y1, h * 0.45, MiniPalette.cream);
+      _psetWorld(x0 + 5, y1, h * 0.52, MiniPalette.cream);
     }
     if (((tx * 3 + ty * 5) & 7) == 0) {
       final double wx = (x0 + x1) / 2;
       final int lx = _px(wx, y1);
-      final int ly = _py(wx, y1, h * 0.6);
-      fb.fillRect(lx - 1, ly, 2, 1, MiniPalette.ink);
-      fb.pset(lx - 1, ly - 1, MiniPalette.cream);
+      final int ly = _py(wx, y1, h * 0.62);
+      fb.fillRect(lx - 1, ly - 1, 3, 2, MiniPalette.ink);
+      fb.hline(lx - 1, lx + 1, ly - 2, MiniPalette.cream);
     }
     if (((tx + ty * 2) & 3) == 1) {
       fb.pset(p01x + 1, p01y - 1, MiniPalette.olive);
@@ -466,109 +472,28 @@ class IsometricWorld {
   }
 
   void _drawRockBlock(int tx, int ty) {
-    final double x0 = tx * 8.0;
-    final double y0 = ty * 8.0;
-    final int p01x = _px(x0, y0 + 8), p01y = _py(x0, y0 + 8);
-    final int p11x = _px(x0 + 8, y0 + 8), p11y = _py(x0 + 8, y0 + 8);
-    final int p10x = _px(x0 + 8, y0), p10y = _py(x0 + 8, y0);
-    final int p00x = _px(x0, y0), p00y = _py(x0, y0);
-    final int t00x = _px(x0, y0), t00y = _py(x0, y0, rockHeight);
-    final int t10x = _px(x0 + 8, y0), t10y = _py(x0 + 8, y0, rockHeight);
-    final int t11x = _px(x0 + 8, y0 + 8),
-        t11y = _py(x0 + 8, y0 + 8, rockHeight);
-    final int t01x = _px(x0, y0 + 8), t01y = _py(x0, y0 + 8, rockHeight);
-
-    _fillQuadDither(
-      p01x + 2,
-      p01y + 2,
-      p11x + 2,
-      p11y + 2,
-      p10x + 2,
-      p10y + 2,
-      p00x + 2,
-      p00y + 2,
-      MiniPalette.umber,
-      12,
-    );
-
-    _fillQuad(
-      p01x,
-      p01y,
-      p11x,
-      p11y,
-      t11x,
-      t11y,
-      t01x,
-      t01y,
-      MiniPalette.umber,
-    );
-    _fillQuadDither(
-      p01x,
-      p01y,
-      p11x,
-      p11y,
-      t11x,
-      t11y,
-      t01x,
-      t01y,
-      MiniPalette.warmGrey,
-      14,
-    );
-    _fillQuad(
-      p11x,
-      p11y,
-      p10x,
-      p10y,
-      t10x,
-      t10y,
-      t11x,
-      t11y,
-      MiniPalette.warmGrey,
-    );
-    _fillQuad(
-      t00x,
-      t00y,
-      t10x,
-      t10y,
-      t11x,
-      t11y,
-      t01x,
-      t01y,
-      MiniPalette.warmGrey,
-    );
-    _fillQuadDither(
-      t00x,
-      t00y,
-      t10x,
-      t10y,
-      t11x,
-      t11y,
-      t01x,
-      t01y,
-      MiniPalette.stone,
-      12,
-    );
-    fb.line(t00x, t00y, t01x, t01y, MiniPalette.cream);
-    fb.line(t00x, t00y, t10x, t10y, MiniPalette.cream);
-    fb.line(t11x, t11y, t01x, t01y, MiniPalette.ink);
-    fb.line(t11x, t11y, t10x, t10y, MiniPalette.ink);
-    fb.pset(t11x, t11y - 1, MiniPalette.cream);
+    const double tile = GameConfig.tileSize * 1.0;
+    final double cx = tx * tile + tile / 2;
+    final double cy = ty * tile + tile / 2;
+    final int x = _px(cx, cy);
+    final int y = _py(cx, cy);
+    final int variant =
+        ((tx * 7 + ty * 13) & 0x7FFFFFFF) % SpriteLibrary.rocks.length;
+    _drawShadow(x, y + 2, 13);
+    _blitScaled(SpriteLibrary.rocks[variant], x, y + 1, 1.0);
     if (((tx * 5 + ty * 3) & 1) == 0) {
-      fb.pset((t00x + t11x) ~/ 2, (t00y + t11y) ~/ 2, MiniPalette.olive);
-      fb.pset(
-        (t00x + t11x) ~/ 2 + 1,
-        (t00y + t11y) ~/ 2,
-        MiniPalette.oliveDark,
-      );
+      fb.pset(x - 5, y + 1, MiniPalette.olive);
+      fb.pset(x + 5, y + 1, MiniPalette.oliveDark);
     }
   }
 
   void _drawTree(int tx, int ty) {
-    final double cx = tx * 8.0 + 4;
-    final double cy = ty * 8.0 + 4;
+    const double tile = GameConfig.tileSize * 1.0;
+    final double cx = tx * tile + tile / 2;
+    final double cy = ty * tile + tile / 2;
     final int x = _px(cx, cy);
     final int y = _py(cx, cy);
-    _drawShadow(x, y + 2, 11);
+    _drawShadow(x, y + 2, 15);
     _blitScaled(SpriteLibrary.tree, x, y, 1.0);
   }
 
@@ -600,7 +525,7 @@ class IsometricWorld {
 
     final Sprite body = _bodyFor(soldier.aim);
     final bool flip = screenAim.x < -0.15;
-    fb.blit(body, cx - 4, cy - 13 + bob, flipX: flip, remap: remap);
+    _blitScaled(body, cx, cy - 3 + bob, 1.0, remap: remap, flipX: flip);
 
     _drawGun(soldier, cx, cy, screenAim);
 
@@ -608,7 +533,7 @@ class IsometricWorld {
       final int mx = (cx + screenAim.x * 11.5).round();
       final int my = (cy - 9 + screenAim.y * 11.5).round();
       fb.fillRect(mx - 1, my - 1, 3, 3, MiniPalette.straw);
-      fb.pset(mx, my, MiniPalette.cream);
+      fb.fillRect(mx, my, 1, 1, MiniPalette.cream);
       fb.pset(mx - 2, my, MiniPalette.clay);
       fb.pset(mx + 2, my, MiniPalette.clay);
       fb.pset(mx, my - 2, MiniPalette.clay);
@@ -675,20 +600,23 @@ class IsometricWorld {
   void _drawTeamMarker(Soldier soldier) {
     final int cx = _px(soldier.pos.x, soldier.pos.y);
     final int cy = _py(soldier.pos.x, soldier.pos.y);
-    final int y = cy - 22;
+    final int y = cy - 19;
     if (y - 1 < GameConfig.hudHeight) return;
     final int primary = soldier.player == 0
         ? MiniPalette.blue
         : MiniPalette.brick;
-    fb.pset(cx, y - 1, MiniPalette.ink);
-    fb.fillRect(cx - 1, y, 3, 1, primary);
-    fb.pset(cx, y + 1, primary);
+    // A small 7x4 pennant so an occluded soldier is still readable.
+    fb.fillRect(cx - 3, y, 7, 1, MiniPalette.ink);
+    fb.fillRect(cx - 2, y + 1, 5, 1, primary);
+    fb.fillRect(cx - 1, y + 2, 3, 1, primary);
+    fb.pset(cx, y + 3, primary);
+    fb.pset(cx, y, MiniPalette.cream);
   }
 
   void _drawReloadBar(Soldier soldier) {
     final int cx = _px(soldier.pos.x, soldier.pos.y);
     final int cy = _py(soldier.pos.x, soldier.pos.y);
-    final int y = cy - 16;
+    final int y = cy - 18;
     if (y < GameConfig.hudHeight) return;
     final int filled = (soldier.reloadProgress * 7).round().clamp(0, 7);
     if (filled <= 0) return;
@@ -755,12 +683,18 @@ class IsometricWorld {
         bullet.vel.x - bullet.vel.y,
         (bullet.vel.x + bullet.vel.y) * (scaleY / scaleX),
       ).normalized();
-      for (int i = 1; i <= 4; i++) {
+      for (int i = 1; i <= 6; i++) {
         final int tx = (x - screenVel.x * i).round();
         final int ty = (y - screenVel.y * i).round();
-        fb.pset(tx, ty, i <= 2 ? MiniPalette.straw : MiniPalette.cream);
+        fb.fillRect(
+          tx,
+          ty,
+          2,
+          2,
+          i <= 3 ? MiniPalette.straw : MiniPalette.cream,
+        );
       }
-      fb.fillRect(x - 1, y - 1, 2, 2, MiniPalette.cream);
+      fb.fillRect(x - 1, y - 1, 3, 3, MiniPalette.cream);
     }
   }
 
@@ -785,21 +719,24 @@ class IsometricWorld {
   void drawDebugGrid(Match match) {
     _ox = 0;
     _oy = 0;
-    for (int tx = 0; tx <= 16; tx++) {
+    const double tile = GameConfig.tileSize * 1.0;
+    const double arenaW = GameConfig.arenaWidth * 1.0;
+    const double arenaH = GameConfig.arenaHeight * 1.0;
+    for (int tx = 0; tx <= match.level.width; tx++) {
       fb.line(
-        _px(tx * 8.0, 0),
-        _py(tx * 8.0, 0),
-        _px(tx * 8.0, 112),
-        _py(tx * 8.0, 112),
+        _px(tx * tile, 0),
+        _py(tx * tile, 0),
+        _px(tx * tile, arenaH),
+        _py(tx * tile, arenaH),
         MiniPalette.warmGrey,
       );
     }
-    for (int ty = 0; ty <= 14; ty++) {
+    for (int ty = 0; ty <= match.level.height; ty++) {
       fb.line(
-        _px(0, ty * 8.0),
-        _py(0, ty * 8.0),
-        _px(128, ty * 8.0),
-        _py(128, ty * 8.0),
+        _px(0, ty * tile),
+        _py(0, ty * tile),
+        _px(arenaW, ty * tile),
+        _py(arenaW, ty * tile),
         MiniPalette.warmGrey,
       );
     }
@@ -820,7 +757,14 @@ class IsometricWorld {
   // Small drawing helpers
   // ---------------------------------------------------------------------------
 
-  void _blitScaled(Sprite sprite, int centerX, int feetY, double scale) {
+  void _blitScaled(
+    Sprite sprite,
+    int centerX,
+    int feetY,
+    double scale, {
+    List<int>? remap,
+    bool flipX = false,
+  }) {
     final int width = (sprite.width * scale).round();
     final int height = (sprite.height * scale).round();
     final int left = centerX - width ~/ 2;
@@ -829,9 +773,11 @@ class IsometricWorld {
       final int sy = (dy / scale).floor().clamp(0, sprite.height - 1);
       for (int dx = 0; dx < width; dx++) {
         final int sx = (dx / scale).floor().clamp(0, sprite.width - 1);
-        final int color = sprite.colorAt(sx, sy);
-        if (color == Sprite.transparent) continue;
-        fb.pset(left + dx, top + dy, color);
+        final int raw = sprite.colorAt(sx, sy);
+        if (raw == Sprite.transparent) continue;
+        final int color = remap == null ? raw : remap[raw & 0x0F];
+        final int px = left + (flipX ? width - 1 - dx : dx);
+        fb.pset(px, top + dy, color);
       }
     }
   }

@@ -1,6 +1,6 @@
 import 'package:sniper/src/render/framebuffer.dart';
 
-/// Hand-authored 3x5 PICO-8 style bitmap font.
+/// Hand-authored 3x5 miniature bitmap font.
 ///
 /// Uppercase only; lowercase input is converted. Unknown glyphs render as `?`.
 abstract final class BitmapFont {

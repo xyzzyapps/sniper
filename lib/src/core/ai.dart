@@ -112,7 +112,7 @@ class AiController {
     }
 
     final bool canFire =
-        los && self.ready && _reactionLeft <= 0 && distance < 110;
+        los && self.ready && _reactionLeft <= 0 && distance < 150;
 
     return PlayerInput(move: move, fire: canFire, aim: aimOverride);
   }
@@ -237,13 +237,13 @@ class AiController {
         final Vec2 center = level.tileCenter(tx, ty);
         if (center.distanceTo(self.pos) < 4) continue;
         final double enemyDistance = center.distanceTo(enemy.pos);
-        if (enemyDistance < 22 || enemyDistance > 112) continue;
+        if (enemyDistance < 22 || enemyDistance > 150) continue;
         if (!hasLineOfSight(level, center, enemy.pos)) continue;
 
         final double coverBonus = _hasAdjacentCover(level, tx, ty) ? -18 : 0;
         final double score =
             center.distanceTo(self.pos) * 0.7 +
-            (enemyDistance - 58).abs() * 0.5 +
+            (enemyDistance - 78).abs() * 0.5 +
             coverBonus;
         if (score < bestScore) {
           bestScore = score;

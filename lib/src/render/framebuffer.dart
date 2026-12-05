@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:sniper/src/render/sprite.dart';
 
-/// Indexed 128x128 framebuffer. Every pixel is a PICO-8 palette index.
+/// Indexed 320x240 framebuffer. Every pixel is a miniature palette index.
 ///
 /// All primitives clip to the screen, so renderer code can draw freely with
 /// camera shake offsets without extra bounds checks.

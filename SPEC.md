@@ -1,6 +1,6 @@
 # SNIPER - Software Requirements and Architecture Specification
 
-Version: 0.4.0  
+Version: 0.5.0  
 Status: implemented and verified  
 Date: 2026-12-04  
 Audience: maintainers and future implementation agents
@@ -12,7 +12,7 @@ how it is built, and which invariants must not regress.
 
 ## 1. Product overview
 
-SNIPER is a 128x128 miniature pixel-art, two-player cover shooter. Blue and red soldiers duel
+SNIPER is a 320x240 miniature pixel-art, two-player cover shooter. Blue and red soldiers duel
 in a single-screen, procedurally generated arena. Each rifle holds one round
 and takes 1.5 seconds to reload. A single hit ends the round. The reload window
 is deliberately longer than a movement burst, so the core loop is:
@@ -23,7 +23,7 @@ is deliberately longer than a movement burst, so the core loop is:
 4. Reposition while the opponent reloads.
 
 The game is implemented in Dart. The simulation and renderers are pure Dart; a
-thin browser host supplies keyboard input, Web Audio and a 128x128 canvas.
+thin browser host supplies keyboard input, Web Audio and a 320x240 canvas.
 
 Two cameras render the same simulation: an isometric diamond diorama (default)
 and an oblique 3/4 overhead view. `V` switches between them.
@@ -39,9 +39,9 @@ edge that dissolves into the page, soft cast shadows and tiny posed people.
 
 - Reproduce the miniature diorama look: sage dithered grass, warm stone cover,
   tiny soldiers, cluster-canopy trees, a warm paper page and chunky pixel text.
-- Keep the low-resolution constraint: 128x128 internal resolution, fixed
-  16-colour miniature palette, 8x8 Bayer dithering, nearest-neighbour upscaling,
-  3x5 bitmap font.
+- Work at the miniature art direction's native 320x240 resolution: a 24x20 tile
+  arena (192x160 world pixels), a fixed 16-colour miniature palette, 8x8 Bayer
+  dithering, integer nearest-neighbour upscaling and a 3x5 bitmap font.
 - Deliver a complete duel loop: title, mode select, rounds, score, match end,
   rematch, pause.
 - Generate fair arenas every round, with cover and no opening sightline.
@@ -61,7 +61,7 @@ edge that dissolves into the page, soft cast shadows and tiny posed people.
 
 | Term | Meaning |
 | --- | --- |
-| Arena | The 16x14 tile playfield, rendered below the 16px HUD. |
+| Arena | The 24x20 tile playfield, rendered below the 32px HUD. |
 | Tile | 8x8 pixel cell. Types: floor, rock, wall, tree. |
 | Cover | Any solid tile: rock, wall or tree. |
 | LOS | Line of sight; a sampled segment free of solid tiles. |
@@ -69,7 +69,7 @@ edge that dissolves into the page, soft cast shadows and tiny posed people.
 | Match | Best-of series, first to three round wins. |
 | Reload | 1.5 second weapon lockout after firing. |
 | Aim assist | Narrow LOS-validated snap toward the opponent on fire. |
-| Framebuffer | 128x128 array of palette indices rendered each frame. |
+| Framebuffer | 320x240 array of palette indices rendered each frame. |
 
 ## 4. Functional requirements
 
@@ -155,7 +155,7 @@ The match state machine MUST be:
 ```
 intro --1.5 s--> playing --kill--> roundOver --2.2 s--> intro (next round)
                    |                                     |
-                   +--75 s timeout--> roundOver (draw)   +--> matchOver (if someone reached 3)
+                   +--90 s timeout--> roundOver (draw)   +--> matchOver (if someone reached 3)
 ```
 
 - During intro, movement and firing MUST be disabled.
@@ -169,7 +169,7 @@ intro --1.5 s--> playing --kill--> roundOver --2.2 s--> intro (next round)
 
 ### FR-11 Round clock and draws
 
-The round MUST last 75 seconds of simulated playing time. If it expires with no
+The round MUST last 90 seconds of simulated playing time. If it expires with no
 hit, the round MUST be recorded as a draw with no score, and a new arena MUST be
 generated after the result screen.
 
@@ -258,16 +258,16 @@ It MUST use the same movement, reload, bullet and cover rules as the player.
 
 | Property | Value |
 | --- | --- |
-| Internal resolution | 128x128 |
-| HUD height | 16 px |
-| Arena resolution | 128x112 |
-| Arena grid | 16x14 tiles |
+| Internal resolution | 320x240 |
+| HUD height | 32 px |
+| Arena resolution | 192x160 world px |
+| Arena grid | 24x20 tiles |
 | Tile size | 8 px |
 | Frame rate | fixed 60 simulation ticks/s |
-| Scaling | whole-number CSS nearest-neighbour |
+| Scaling | whole-number CSS nearest-neighbour (320, 480, 640, 960 px) |
 | Page shell | warm paper page, soft card shadow |
 
-The canvas element is created at 128x128 and stretched with CSS
+The canvas element is created at 320x240 and stretched with CSS
 `image-rendering: pixelated`. `CanvasView` writes RGBA bytes into an `ImageData`
 and calls `putImageData` once per animation frame.
 
@@ -299,19 +299,20 @@ palette is a custom muted miniature palette, not the PICO-8 palette.
 
 - Page: warm cream paper with a very sparse fibre texture. The isometric
   diorama sits on it with a soft warm-grey cast shadow.
-- Ground: sage meadow with an 8x8 Bayer blend of pale sage, olive and straw,
-  sparse 2px blades and a noisy 9px dither fade into the page. No hard outline,
-  no slab, no perimeter rim in the isometric view.
+- Ground: sage meadow with a restrained 8x8 Bayer blend of pale sage, olive and
+  straw, sparse 2px blades and a noisy 13px dither fade into the page. No hard
+  outline, no slab, no perimeter rim in the isometric view.
 - Stone: warm grey and stone ramps with an 8x8 dither, cream top edges, umber
-  mortar and outlines, moss and occasional loopholes. Ruin walls are 10px tall;
-  boulders 4px. The oblique view keeps a low stone perimeter rim.
+  mortar and outlines, two seams per face, moss and occasional loopholes. Ruin
+  walls are 18px tall; the oblique top cap adds 6px. Boulders and trees are
+  billboards in isometric mode.
 - Trees: 15x19 leaf clusters with sage/pale-sage tops, olive/dark-olive
   undersides, clay fruit and an umber trunk. One to two trees per half.
 - Soldiers: 9x10 body, 4px animated legs, dark helmet with a cream glint and
   brim, stone face, dusty-blue or faded-brick uniform, warm-grey vest, backpack
   on back and side poses, and an 11.5px multi-segment rifle with umber stock,
   warm-grey metal, stone hand and a straw/cream/clay muzzle flash. A 7x1 reload
-  line and a 3x2 team marker are drawn in a late UI pass.
+  line and a 7x4 team pennant are drawn in a late UI pass.
 - All large surfaces use the 8x8 Bayer matrix, not flat colour: grass, stone,
   paper veils, card shadows and ground fades.
 - In the oblique camera, walls, rocks, trees and soldiers are depth-sorted by
@@ -321,15 +322,15 @@ palette is a custom muted miniature palette, not the PICO-8 palette.
 
 | Mode | Projection | Sorting | Default |
 | --- | --- | --- | --- |
-| Isometric | `sx = 61 + (x - y) * 0.49`, `sy = 32 + (x + y) * 0.36 - z` | world `x + y` | yes |
-| Oblique | `sx = x`, `sy = 16 + y - z` | base Y | no |
+| Isometric | `sx = 148 + (x - y) * 0.78`, `sy = 41 + (x + y) * 0.54 - z` | world `x + y` | yes |
+| Oblique | `sx = 64 + x`, `sy = 56 + y - z` | base Y | no |
 
-- The isometric ground is a 118x86 diamond centred on the paper page. The edge
-  wobbles with low-frequency noise and dissolves through 8x8 dither.
-- Isometric blocks: ruin walls 10px, boulders 4px. Trees are full 15x19
+- The isometric ground fills roughly a 275x190 diamond on the 320x240 page. The
+  edge wobbles with low-frequency noise and dissolves through 8x8 dither.
+- Isometric blocks: ruin walls 18px, boulders billboards at 1x, trees full 15x19
   billboards. The collision border is invisible; the ground fades instead.
-- The oblique camera fills the 128x112 field with the same sage meadow and
-  keeps extruded stone walls and a low stone rim.
+- The oblique camera centres the 192x160 field at (64, 56) on the paper page
+  with 1:1 world pixels, a thin umber board edge and a low stone rim.
 - Both cameras share the same HUD, overlays, sprites, palette and simulation.
 - `V` toggles the camera. The title shows `ISO` or `3Q`.
 
@@ -341,7 +342,7 @@ palette is a custom muted miniature palette, not the PICO-8 palette.
 +-------------------------------------------------------------------+
 | Browser shell                                                     |
 | web/index.html, web/main.dart                                     |
-|   - canvas element, CRT styling, script load                      |
+|   - 320x240 canvas, warm paper page, script load                  |
 +-------------------------------+-----------------------------------+
                                 |
 +-------------------------------v-----------------------------------+
@@ -429,7 +430,7 @@ title --Enter--> playing <----> paused
 ```
 intro --(1.5 s)--> playing
 playing --(bullet hit)--> roundOver(winner)
-playing --(75 s)--> roundOver(draw)
+playing --(90 s)--> roundOver(draw)
 roundOver --(2.2 s, score < 3)--> intro(next round)
 roundOver --(2.2 s, score >= 3)--> matchOver
 ```
@@ -562,9 +563,9 @@ multiplicative mixing. Retries therefore produce unrelated candidates.
 
 ### 8.3 Build steps
 
-1. Fill 16x14 with floor.
+1. Fill 24x20 with floor.
 2. Build a one-tile solid border.
-3. Choose a spawn row in 4..9.
+3. Choose a spawn row in 6..14.
 4. Build a central ruin on the left half and mirror it. Four styles:
    - long broken wall through the spawn row;
    - angled bunker;
@@ -574,13 +575,13 @@ multiplicative mixing. Retries therefore produce unrelated candidates.
      two tiles of clearance above and below.
    The spawn row is always blocked on the centre-left, guaranteeing no opening
    sightline.
-5. Place 2..4 rock clusters per half at x 1..6, y 1..12. Shapes: 1x1, 2x1,
-   1x2, and a three-tile corner. Mirror each tile to the right half.
-6. Place one tree per half, with a 25 percent chance of a second, at x 1..6,
-   y 2..11, mirrored.
+5. Place 9..13 rock clusters per half at x 1..10, y 1..18. Shapes: 1x1, 2x1,
+   1x2, a three-tile corner and a 2x2 block. Mirror each tile to the right half.
+6. Place one tree per half, with a 30 percent chance of a second, at x 1..10,
+   y 2..16, mirrored.
 7. Clear a 3x3 floor area around both spawn tiles. This overrides cover but
    never the border.
-8. Scatter 26 decor attempts on floor tiles, avoiding both 3x3 spawn rooms.
+8. Scatter 70 decor attempts on floor tiles, avoiding both 3x3 spawn rooms.
    Kinds: grass (weighted), pebble, rubble, flower, crater, bones, debris, track.
 9. Return the level with mirrored pixel-centre spawns.
 
@@ -592,20 +593,20 @@ refuses to overwrite the border.
 A layout is accepted only if all of the following hold:
 
 - Both spawn tiles are floor.
-- Interior cover count is between 14 and 88 tiles. Border tiles are excluded.
+- Interior cover count is between 40 and 150 tiles. Border tiles are excluded.
 - Each spawn has at least two open four-neighbour exits.
 - There is at least one solid tile within Chebyshev distance 4 of each spawn,
   excluding the border.
 - There is no LOS between the two spawn centres.
 - A four-connected walking route exists between spawn tiles.
-- The interior floor ratio is at most 0.78.
+- The interior floor ratio is at most 0.86.
 
 ### 8.5 Fallback
 
 If all 250 attempts fail, a fixed symmetric arena is returned: border walls,
-central wall posts at columns 6 and 9 rows 5..9, mirrored rocks and trees, clear
-spawns at row 7, and deterministic decor. The fallback is not expected to be
-used but keeps the game playable.
+central wall posts around the middle columns, mirrored rock clusters and trees,
+clear spawns at the middle row, and deterministic decor. The fallback is not
+expected to be used but keeps the game playable.
 
 ### 8.6 Seed handling
 
@@ -669,7 +670,7 @@ cover-adjacent.
 - With LOS, the AI passes a continuous aim direction at the enemy with small
   angular jitter.
 - It fires only with LOS, a ready rifle, an expired reaction timer and distance
-  below 110 px.
+  below 150 px.
 - Shot direction still goes through the same aim-assist and collision rules as
   the player.
 
@@ -677,7 +678,7 @@ cover-adjacent.
 
 ### 10.1 Pipeline
 
-1. Clear framebuffer to black.
+1. Clear framebuffer to cream paper.
 2. Select the camera from `Game.camera`.
 
 Isometric branch:
@@ -731,28 +732,27 @@ Base sage. For every interior pixel:
 ```
 cell = bayer8At(x, y)
 color = sage
-if cell < 22: color = pale sage
-if cell < 6: color = olive
-if hash(x, y, seed) % 181 == 0: color = straw
+if cell < 14: color = pale sage
+if cell < 4: color = olive
+if hash(x, y, seed) % 211 == 0: color = straw
 ```
 
 A second sparse pass adds 2px dark-olive blades. The field is overscanned by 3px
-so camera shake cannot reveal edges. The oblique camera fills the playfield; the
-isometric camera uses the paper-page fade in 10.10.
+so camera shake cannot reveal edges. The oblique field is centred at (64, 56)
+inside the 320x240 page. The isometric camera uses the paper-page fade in 10.10.
 
 ### 10.4 Walls and rocks (oblique)
 
 - Ruin wall:
-  - top face 8x5 at `y - 9`, warm grey with an 8x8 stone dither and a cream
+  - top face 8x6 at `y - 16`, warm grey with an 8x8 stone dither and a cream
     top edge;
-  - front face 8x10 at `y - 4`, warm grey with an 8x8 stone dither, one umber
-    horizontal seam, umber outlines and cream chips;
-  - a 3px umber checked ground shadow and stone/umber base rubble only at the
+  - front face 8x18 at `y - 10`, warm grey with an 8x8 stone dither, two umber
+    horizontal seams, umber outlines and cream chips;
+  - a 2px umber checked ground shadow and stone/umber base rubble only at the
     bottom of a vertical run.
 - Vertical runs merge: if the tile above is a wall, the top face is skipped; if
   the tile below is a wall, the base shadow and rubble are skipped.
-- Border walls are a low stone rim: warm-grey/stone dither and umber seams,
-  instead of the old blue rim.
+- Border walls are a low stone rim: warm-grey/stone dither and umber seams.
 - Rock: one of three 10x9 boulder sprites drawn at `(x - 1, y - 1)`, in the
   stone/cream/moss ramp, with an umber checked ground shadow.
 
@@ -778,7 +778,7 @@ isometric camera uses the paper-page fade in 10.10.
   pixel along the perpendicular produce a 2px gun. Umber stock 4.0..6.4, warm
   grey receiver 6.2..9.2, stone barrel 9.0..11.5, cream tip, stone hand at 6.0.
 - Muzzle flash: 3x3 straw with a cream centre and clay cross arms.
-- Reload indicator: 7x1 line at `cy - 16`, growing left to right. Straw while
+- Reload indicator: 7x1 line at `cy - 17`, growing left to right. Straw while
   reloading; full player colour with a cream tip when ready. Omitted at zero.
 - Corpse: 11x5 ink heap, shade fill, player-colour strip, deterministic faded
   brick blood dither.
@@ -798,14 +798,14 @@ after the world as well.
 
 | Element | Position |
 | --- | --- |
-| Background | paper `#e4d8c1` strip, 0..15 |
-| P1 text | x 3, y 3, dusty blue |
-| P1 pips | x 13/18/23, y 4, 3x3 |
-| P2 text | right edge 125, y 3, faded brick |
-| P2 pips | x 100/105/110, y 4 |
-| Round + clock | centred at y 3, ink |
-| Mode + seed | centred at y 9, warm grey |
-| Divider | y 15, umber |
+| Background | paper `#e4d8c1` strip, 0..31 |
+| P1 text | x 6, y 5, dusty blue, scale 2 |
+| P1 pips | x 31/41/51, y 7, 5x5 |
+| P2 text | right edge 314, y 5, faded brick, scale 2 |
+| P2 pips | x 264/274/284, y 7 |
+| Round + clock | centred at y 5, ink, scale 2 |
+| Mode + seed | centred at y 20, warm grey |
+| Divider | y 31, umber |
 
 Filled pips are solid player colour with a cream top pixel. Empty pips are warm
 grey outlines with a paper centre.
@@ -814,11 +814,11 @@ grey outlines with a paper centre.
 
 | Overlay | Geometry | Notes |
 | --- | --- | --- |
-| Round intro | full-width y 44..84, 81% cream Bayer | `ROUND n` scale 2, `READY`/`FIGHT!` |
-| Round over | arena 87.5% cream veil, panel 18,44,92,42 | Appears 0.55 s after roundOver |
-| Pause | full-screen 87.5% cream veil, panel 24,44,80,40 | Esc resume, R restart |
-| Results | full-screen 87.5% cream veil, panel 12,36,104,56 | Winner, score, rematch |
-| Title | 87.5% cream veil, panel 6,12,116,108 | Logo, mode, controls, seed |
+| Round intro | full-width y 96..152, 81% cream Bayer | `ROUND n` scale 3, `READY`/`FIGHT!` scale 2 |
+| Round over | arena 87.5% cream veil, panel 88,92,144,64 | Appears 0.55 s after roundOver |
+| Pause | full-screen 87.5% cream veil, panel 88,92,144,64 | Esc resume, R restart |
+| Results | full-screen 87.5% cream veil, panel 64,72,192,96 | Winner, score, rematch |
+| Title | 87.5% cream veil, panel 32,36,256,168 | Logo scale 5, mode scale 2, controls, seed |
 
 Panels are paper `#e4d8c1` with an umber border, a cream inner highlight line and
 straw corner pips. A soft 8x8 umber card shadow is drawn behind each panel. Title
@@ -835,40 +835,40 @@ entities, bullets and particles. HUD and overlays do not shake.
 Projection constants in `render/isometric_world.dart`:
 
 ```
-scaleX = 0.49
-scaleY = 0.36
-originX = 61
-originY = 32
-wallHeight = 10
-rockHeight = 4
+scaleX = 0.78
+scaleY = 0.54
+originX = 148
+originY = 41
+wallHeight = 18
 
 screenX = originX + (x - y) * scaleX + shakeX
 screenY = originY + (x + y) * scaleY - z + shakeY
 ```
 
-- The 128x112 arena becomes a ~118x86 diamond on the cream paper page. A very
+- The 192x160 arena becomes a ~275x190 diamond on the cream paper page. A very
   sparse fibre texture is the only page detail.
-- The arena casts a soft warm-grey shadow, drawn as two offset diamond layers
+- The arena casts a soft warm-grey shadow, drawn as an offset diamond layer
   through the 8x8 Bayer matrix.
 - Ground: inverse-project each screen pixel; outside the arena the page shows.
-  Inside, choose sage/pale-sage/olive/straw through the 8x8 matrix, with sparse
-  2px blades. The edge gets a low-frequency wobble and a noisy ~9px dither fade
-  into the page. There is no outline or slab.
+  Inside, choose sage/pale-sage/olive/straw through the 8x8 matrix with low
+  coverage, plus sparse 2px blades. The edge gets a low-frequency wobble and a
+  noisy ~13px dither fade into the page. There is no outline or slab.
 - Decor: project the decor position and draw small flattened marks in the muted
   palette (dirt, pebbles, bones, flowers, debris, tracks).
 - Wall blocks: a soft umber shadow, a south face of stone/warm-grey, an east
   face of warm-grey/dusty-blue, and a stone top with cream dither and a cream
-  back edge. Ruins extrude 10px with a small height variation. Faces get a single
-  umber horizontal seam, occasional loopholes, cream chips and moss. umber
-  outlines instead of pure black keep the miniature soft. Boulders extrude 4px.
-- The collision border is not drawn in isometric mode; the ground fade is the
+  back edge. Ruins extrude 18px with a small height variation. Faces get two
+  umber horizontal seams, occasional 3x2 loopholes, cream chips and moss. Umber
+  outlines instead of pure black keep the miniature soft.
+- Boulders are 10x9 billboards with a soft shadow; trees are 15x19 billboards.
+  The collision border is not drawn in isometric mode; the ground fade is the
   edge of the place.
 - Billboards: 15x19 trees and 9x10 soldier bodies with legs, projected gun
   direction and a straw/cream/clay muzzle flash. Shadows are soft 8x8 dithered
   ellipses offset south-east.
 - Depth sorting uses world `x + y`, then type order (cover 0, tree 1, soldier 2),
   then x. This produces correct occlusion for the south-facing camera.
-- Team markers: a 3x2 player-coloured triangle above each living soldier, drawn
+- Team markers: a 7x4 player-coloured pennant above each living soldier, drawn
   after the world so occlusion does not hide the soldiers entirely.
 - HUD/cards: paper strip and paper cards, umber borders, cream highlight lines,
   straw corner pips, soft 8x8 card shadows.
@@ -1053,30 +1053,31 @@ projections, layout, HUD, preselected mode and simulated round progression.
 11. F1 shows grid, LOS and timers; F1 hides them.
 12. M mutes; audio unlocks on the first keypress and never throws.
 13. V switches cleanly between isometric and oblique; the title label updates.
-14. Browser resize keeps a square, crisp, centred game.
+14. Browser resize keeps a crisp, centred 4:3 game at integer scale.
 15. CPU mode advances, takes cover and can win against an idle player.
 
 ## 15. Tuning constants
 
 | Constant | Value |
 | --- | --- |
-| Screen | 128x128 |
-| HUD | 16 |
+| Screen | 320x240 |
+| HUD | 32 |
 | Tile | 8 |
-| Arena tiles | 16x14 |
+| Arena tiles | 24x20 |
+| Arena world | 192x160 px |
 | Fixed tick | 1/60 s |
 | Max steps/frame | 5 |
-| Player speed | 31 px/s |
+| Player speed | 40 px/s |
 | Player radius | 2.5 px |
-| Bullet speed | 150 px/s |
+| Bullet speed | 180 px/s |
 | Bullet radius | 1.1 px |
-| Bullet life | 1.4 s |
+| Bullet life | 1.8 s |
 | Bullet substep | <= 1.1 px |
 | Hit radius | 3.0 px |
 | Reload | 1.5 s |
 | Muzzle flash | 0.09 s |
 | Aim assist cone | 0.34 rad |
-| Round time | 75 s |
+| Round time | 90 s |
 | Rounds to win | 3 |
 | Intro | 1.5 s |
 | Round-over | 2.2 s |
@@ -1084,26 +1085,26 @@ projections, layout, HUD, preselected mode and simulated round progression.
 | AI reaction | 0.32 s |
 | AI think | 0.18 s + up to 0.12 s |
 | AI aim jitter | 0.012 rad |
-| AI fire range | < 110 px |
+| AI fire range | < 150 px |
 | AI hide search | 6 tiles |
 | AI engage search | 6 tiles |
 | Particle cap | 320 |
-| Iso scale X | 0.49 |
-| Iso scale Y | 0.36 |
-| Iso origin | 61, 32 |
-| Iso ruin height | 10 px |
-| Iso rock height | 4 px |
+| Iso scale X | 0.78 |
+| Iso scale Y | 0.54 |
+| Iso origin | 148, 41 |
+| Iso ruin height | 18 px |
 | Iso tree scale | 1.0 |
+| Oblique field origin | 64, 56 |
 | Palette | 16 muted miniature colours |
 | Dither | 8x8 Bayer |
 
 ## 16. Performance requirements
 
 - Simulation and rendering MUST sustain 60 fps on a desktop browser for the
-  128x128 framebuffer.
-- The renderer MUST touch at most 16,384 indexed pixels plus a 65,536-byte RGBA
+  320x240 framebuffer.
+- The renderer MUST touch at most 76,800 indexed pixels plus a 307,200-byte RGBA
   upload per frame.
-- BFS pathfinding is bounded by 224 tiles and runs only on AI think ticks.
+- BFS pathfinding is bounded by 480 tiles and runs only on AI think ticks.
 - Memory is bounded: one framebuffer, one ImageData, at most 320 particles, a
   handful of bullets and two soldiers.
 
@@ -1114,19 +1115,19 @@ projections, layout, HUD, preselected mode and simulated round progression.
 - No destructible cover, grenades, health bars or melee.
 - Arena symmetry is horizontal mirror only. Cover layouts are fair but
   structurally similar between rounds.
-- Fixed 16x14 arena, no scrolling or multi-screen maps.
+- Fixed 24x20 arena, no scrolling or multi-screen maps.
 - Soldiers do not collide with each other.
 - No persistent statistics, replays or seed-sharing UI.
 - AI has a single difficulty profile.
 - The dev server is loopback-only and not intended as a production web server.
 - Five-digit HUD seeds are a display convenience; the full seed is in debug.
 - No music; sound effects only.
-- The isometric camera is a 0.49 x / 0.36 y diorama, not a strict 2:1
-  projection, so the arena fills more of the square 128x128 screen. It leaves
-  cream page corners and has no zoom or camera follow.
-- The art direction follows a 320x240 skill; at 128x128 the stone faces are only
-  a few pixels wide, so fine running-bond detail is simplified.
-- Occluded soldiers can still be hard to read; small team markers are the
+- The isometric camera is a 0.78 x / 0.54 y diorama, not a strict 2:1
+  projection, so the arena fills most of the 320x240 screen. It leaves cream
+  page corners and has no zoom or camera follow.
+- The 3x5 font is deliberately tiny at scale 1; the HUD uses scale 2 for the
+  score line.
+- Occluded soldiers can still be hard to read; 7x4 team pennants are the
   mitigation.
 - Cover layouts are shared between the two cameras; the isometric view makes
   vertical walls read much larger than the oblique view.
@@ -1144,6 +1145,32 @@ projections, layout, HUD, preselected mode and simulated round progression.
 - Music and richer sound design.
 
 ## 19. Change log
+
+### 0.5.0 - 2026-12-04
+
+- Moved the native framebuffer from 128x128 to 320x240, the `diorama-pixel`
+  skill's intended resolution, with a 32px paper HUD and integer browser
+  scaling at 320/480/640/960 px.
+- Enlarged the arena from 16x14 to 24x20 tiles (192x160 world pixels) and
+  retuned the isometric projection to `scaleX 0.78`, `scaleY 0.54`,
+  `origin 148,41`.
+- Centred the oblique 192x160 field at (64,56) on the page, added a thin board
+  edge, taller 18px stone walls with two seams, and a soft board shadow.
+- Isometric rocks are now boulder billboards with soft shadows instead of
+  extruded cubes; ruin walls are 18px and use two seams plus 3x2 loopholes.
+- Replaced the 3x2 team marker with a clearer 7x4 pennant so occluded soldiers
+  remain readable on the larger map.
+- Softened the grass dither coverage so the meadow reads as sage with light and
+  dark speckles rather than a high-contrast weave.
+- Increased cover density (9..13 clusters per half, 2x2 clusters), decor
+  attempts to 70, cover budget to 40..150 tiles and the open-floor limit to 0.86.
+- Retuned movement and ballistics for the larger arena: player speed 40 px/s,
+  bullet speed 180 px/s, bullet life 1.8 s, round clock 90 s, AI fire range
+  150 px.
+- Rebuilt the 320x240 title, pause, round and results cards at 2x/3x font
+  scales; the title mode selector is now large and explicit.
+- 69 automated tests still passing, including 400-seed arena invariants and
+  AI-vs-AI soak runs on the larger grid.
 
 ### 0.4.0 - 2026-12-04
 

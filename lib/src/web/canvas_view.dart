@@ -6,8 +6,8 @@ import 'package:sniper/src/core/palette.dart';
 import 'package:sniper/src/render/framebuffer.dart';
 import 'package:web/web.dart' as web;
 
-/// Owns the 128x128 canvas and expands the indexed framebuffer to RGBA once
-/// per rendered frame. CSS handles the nearest-neighbour upscale.
+/// Owns the 320x240 canvas and expands the indexed framebuffer to RGBA once
+/// per rendered frame. CSS handles the integer nearest-neighbour upscale.
 class CanvasView {
   CanvasView(this.canvas)
     : context = canvas.getContext('2d')! as web.CanvasRenderingContext2D {

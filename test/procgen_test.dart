@@ -95,7 +95,7 @@ void main() {
         );
 
         // Cover exists and the round does not open with a clean shot.
-        expect(level.coverCount, greaterThan(12), reason: context);
+        expect(level.coverCount, greaterThan(25), reason: context);
         expect(
           hasLineOfSight(level, level.spawnA, level.spawnB),
           isFalse,

@@ -7,19 +7,22 @@ takes 1.5 seconds to reload, and that gap is the game: move, peek, hide, repeat.
 
 The default camera is a true isometric diorama with projected diamond tiles and
 extruded stone cover. Pressing `V` switches to the oblique 3/4 overhead view.
+The game renders natively at 320x240 with a 24x20 tile arena (192x160 world
+pixels), then scales by whole numbers in the browser.
 
 ![SNIPER title screen](docs/title.png)
 
 ## Features
 
-- Fixed 128x128 framebuffer, muted 16-colour miniature palette, 8x8 Bayer
+- Fixed 320x240 framebuffer, muted 16-colour miniature palette, 8x8 Bayer
   dithering, 3x5 bitmap font, integer nearest-neighbour scaling and a warm paper
   page shell.
 - Local two-player (shared keyboard) and a cover-aware CPU opponent.
-- One-hit-kill rounds, first to three, 75-second round clock.
-- Procedural arenas every round: mirrored layouts, guaranteed cover near both
-  spawns, no opening line of sight, connected walking routes.
-- Two camera modes: an isometric diorama (default, 0.49 x / 0.36 y projection)
+- One-hit-kill rounds, first to three, 90-second round clock.
+- A 24x20 tile arena (192x160 world pixels) with procedurally generated,
+  mirrored cover: guaranteed cover near both spawns, no opening line of sight,
+  connected walking routes.
+- Two camera modes: an isometric diorama (default, 0.78 x / 0.54 y projection)
   and the oblique 3/4 overhead view, toggled with `V`.
 - Hand-drawn 9x10 soldier bodies with helmet brims, glints, vests, backpacks,
   procedural legs and boots, and a multi-segment rifle with a visible hand.
@@ -91,7 +94,7 @@ alignment.
 - Each rifle holds one round. Reload takes 1.5 seconds; holding fire fires again
   automatically when the rifle is ready.
 - Rocks, ruined walls and trees block movement, bullets and line of sight.
-- If 75 seconds pass without a hit, the round is a draw and a new arena is
+- If 90 seconds pass without a hit, the round is a draw and a new arena is
   generated.
 - A new procedurally generated arena is built for every round.
 
@@ -120,7 +123,7 @@ lib/
       vec.dart                2D vector
     input/input_state.dart    held controls plus one-shot actions
     render/
-      framebuffer.dart        indexed 128x128 buffer and primitives
+      framebuffer.dart        indexed 320x240 buffer and primitives
       font.dart               hand-authored 3x5 font
       isometric_world.dart    projected diamond world, blocks, billboards
       scene_renderer.dart     camera selection, HUD, overlays, debug view
@@ -208,12 +211,13 @@ capturing headless Chrome screenshots of the title, gameplay and round flow.
 - The simulation runs at a fixed 60 Hz with an accumulator; rendering is capped
   at five simulation steps per animation frame.
 - All gameplay lives in `lib/src/core/` and has no browser dependency. The web
-  layer only supplies input, audio, and a 128x128 RGBA canvas upload.
-- The isometric camera projects the same 16x14 collision grid into a diamond:
-  `screenX = 61 + (x - y) * 0.49`, `screenY = 32 + (x + y) * 0.36 - z`. Walls,
-  rocks, trees and soldiers are depth-sorted by world `x + y`. The oblique
-  camera is the original 1:1 screen projection with extruded wall runs. The
-  simulation is identical in both views.
+  layer only supplies input, audio, and a 320x240 RGBA canvas upload.
+- The isometric camera projects the 24x20 collision grid into a diamond:
+  `screenX = 148 + (x - y) * 0.78`, `screenY = 41 + (x + y) * 0.54 - z`. Walls,
+  rocks, trees and soldiers are depth-sorted by world `x + y`. Boulders and
+  trees are billboards; ruins are extruded blocks. The oblique camera centres
+  the 192x160 field on the paper page with 1:1 world pixels. The simulation is
+  identical in both views.
 - Every large surface uses the 8x8 Bayer matrix: grass is a sage/pale-sage
   stipple, stone is a warm grey ramp, paper is cream, and the ground edge
   dissolves into the page through a noisy fade. The palette is a custom muted

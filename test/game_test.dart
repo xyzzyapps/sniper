@@ -10,8 +10,8 @@ void main() {
     test('starts on the title screen with a generated preview', () {
       final Game game = Game(seed: 42);
       expect(game.screen, GameScreen.title);
-      expect(game.preview.width, 16);
-      expect(game.preview.height, 14);
+      expect(game.preview.width, GameConfig.arenaTilesX);
+      expect(game.preview.height, GameConfig.arenaTilesY);
     });
 
     test('selects CPU mode and starts a match', () {

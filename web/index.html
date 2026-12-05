@@ -53,8 +53,8 @@
 
     canvas {
       display: block;
-      width: 512px;
-      height: 512px;
+      width: 640px;
+      height: 480px;
       background: var(--page);
       image-rendering: pixelated;
       image-rendering: crisp-edges;
@@ -104,24 +104,24 @@
       padding: 0 7px;
     }
 
-    @media (min-width: 900px) and (min-height: 980px) {
-      canvas { width: 640px; height: 640px; }
+    @media (min-width: 1000px) and (min-height: 900px) {
+      canvas { width: 960px; height: 720px; }
     }
 
-    @media (max-width: 620px), (max-height: 680px) {
-      canvas { width: 384px; height: 384px; }
+    @media (max-width: 700px), (max-height: 620px) {
+      canvas { width: 480px; height: 360px; }
       body { padding: 12px; gap: 10px; }
       .caption { display: none; }
     }
 
-    @media (max-width: 440px) {
-      canvas { width: 256px; height: 256px; }
+    @media (max-width: 520px) {
+      canvas { width: 320px; height: 240px; }
     }
   </style>
 </head>
 <body>
   <div class="cabinet">
-    <canvas id="screen" width="128" height="128" aria-label="SNIPER game"></canvas>
+    <canvas id="screen" width="320" height="240" aria-label="SNIPER game"></canvas>
   </div>
   <div class="caption">
     <div class="title">Sniper :: cover fire</div>

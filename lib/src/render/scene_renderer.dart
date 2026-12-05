@@ -16,10 +16,12 @@ import 'package:sniper/src/render/isometric_world.dart';
 import 'package:sniper/src/render/sprite.dart';
 import 'package:sniper/src/render/sprites.dart';
 
-/// Paints the whole game into a 128x128 indexed framebuffer.
+/// Paints the whole game into a 320x240 indexed framebuffer.
 ///
 /// The renderer is pure Dart and browser-independent; the web shell only turns
-/// [fb] into RGBA pixels and scales it up.
+/// [fb] into RGBA pixels and scales it up. The oblique camera centres the
+/// 192x160 arena on a warm paper page; the isometric camera draws the diamond
+/// directly on that page.
 class SceneRenderer {
   SceneRenderer({
     int width = GameConfig.screenWidth,
@@ -31,10 +33,21 @@ class SceneRenderer {
   final Framebuffer fb;
   late final IsometricWorld _iso;
 
+  /// Height of the paper score strip.
   static const int arenaTop = GameConfig.hudHeight;
 
+  /// Top-left of the oblique playfield, centred on the page.
+  static const int fieldLeft =
+      (GameConfig.screenWidth - GameConfig.arenaWidth) ~/ 2;
+  static const int fieldTop =
+      GameConfig.hudHeight +
+      (GameConfig.screenHeight -
+              GameConfig.hudHeight -
+              GameConfig.arenaHeight) ~/
+          2;
+
   void render(Game game, double time) {
-    fb.clear(MiniPalette.black);
+    fb.clear(MiniPalette.cream);
     final Match? match = game.match;
     switch (game.screen) {
       case GameScreen.title:
@@ -84,12 +97,39 @@ class SceneRenderer {
         ? (math.cos(time * 73.0) * match.shake).round()
         : 0;
 
+    _drawPage();
     _drawTerrain(match.level, ox, oy);
     _drawScene(match.level, match.soldiers, ox, oy);
     _drawBullets(match, ox, oy);
     _drawParticles(match, ox, oy);
     _drawHud(game, match);
     _drawMatchOverlays(game, match, time);
+  }
+
+  /// Warm paper page with a faint fibre texture and a soft board shadow.
+  void _drawPage() {
+    for (int y = arenaTop; y < GameConfig.screenHeight; y++) {
+      for (int x = 0; x < GameConfig.screenWidth; x++) {
+        final int h = (x * 73856093) ^ (y * 19349663);
+        if (h % 503 == 0) fb.pset(x, y, MiniPalette.paper);
+      }
+    }
+    fb.bayer8(
+      fieldLeft + 6,
+      fieldTop + 8,
+      GameConfig.arenaWidth,
+      GameConfig.arenaHeight,
+      MiniPalette.umber,
+      threshold: 12,
+    );
+    fb.bayer8(
+      fieldLeft + 3,
+      fieldTop + 4,
+      GameConfig.arenaWidth,
+      GameConfig.arenaHeight,
+      MiniPalette.umber,
+      threshold: 5,
+    );
   }
 
   void _drawMatchOverlays(Game game, Match match, double time) {
@@ -107,10 +147,11 @@ class SceneRenderer {
   }
 
   void _drawTerrain(Level level, int ox, int oy) {
-    final int top = arenaTop + oy;
-    // Overscan by a few pixels so camera shake never reveals black edges.
+    final int left = fieldLeft + ox;
+    final int top = fieldTop + oy;
+    // Overscan by a few pixels so camera shake never reveals page edges.
     fb.fillRect(
-      ox - 3,
+      left - 3,
       top - 3,
       GameConfig.arenaWidth + 6,
       GameConfig.arenaHeight + 6,
@@ -120,13 +161,13 @@ class SceneRenderer {
     final int seed = level.layoutSeed;
     for (int y = 0; y < GameConfig.arenaHeight; y++) {
       for (int x = 0; x < GameConfig.arenaWidth; x++) {
-        final int cell = fb.bayer8At(x + ox, y + top);
+        final int cell = fb.bayer8At(x + left, y + top);
         final int h = (x * 73856093) ^ (y * 19349663) ^ (seed * 83492791);
         int color = MiniPalette.sage;
-        if (cell < 22) color = MiniPalette.paleSage;
-        if (cell < 6) color = MiniPalette.olive;
-        if (h % 181 == 0) color = MiniPalette.straw;
-        fb.pset(x + ox, y + top, color);
+        if (cell < 14) color = MiniPalette.paleSage;
+        if (cell < 4) color = MiniPalette.olive;
+        if (h % 211 == 0) color = MiniPalette.straw;
+        fb.pset(x + left, y + top, color);
       }
     }
 
@@ -134,22 +175,30 @@ class SceneRenderer {
     for (int y = 1; y < GameConfig.arenaHeight; y++) {
       for (int x = 0; x < GameConfig.arenaWidth; x++) {
         final int h = (x * 374761393) ^ (y * 668265263) ^ (seed * 1442695041);
-        if (h % 79 == 0) {
-          fb.pset(x + ox, y + top, MiniPalette.oliveDark);
-          fb.pset(x + ox + 1, y + top - 1, MiniPalette.oliveDark);
+        if (h % 113 == 0) {
+          fb.pset(x + left, y + top, MiniPalette.oliveDark);
+          fb.pset(x + left + 1, y + top - 1, MiniPalette.oliveDark);
         }
       }
     }
 
+    // Thin board edge so the oblique field reads as a card on the page.
+    fb.rect(
+      left - 1,
+      top - 1,
+      GameConfig.arenaWidth + 2,
+      GameConfig.arenaHeight + 2,
+      MiniPalette.umber,
+    );
     fb.hline(
-      ox,
-      ox + GameConfig.arenaWidth - 1,
+      left,
+      left + GameConfig.arenaWidth - 1,
       top + GameConfig.arenaHeight - 1,
       MiniPalette.umber,
     );
 
     for (final Decor decor in level.decor) {
-      final int x = decor.pos.x.round() + ox;
+      final int x = decor.pos.x.round() + left;
       final int y = decor.pos.y.round() + top;
       switch (decor.kind) {
         case DecorKind.grass:
@@ -282,74 +331,75 @@ class SceneRenderer {
   }
 
   void _drawBorderWallTile(Level level, int tx, int ty, int ox, int oy) {
-    final int x = tx * GameConfig.tileSize + ox;
-    final int y = arenaTop + ty * GameConfig.tileSize + oy;
+    final int x = fieldLeft + tx * GameConfig.tileSize + ox;
+    final int y = fieldTop + ty * GameConfig.tileSize + oy;
 
-    fb.checker(x, y + 5, 8, 3, MiniPalette.umber);
+    fb.checker(x, y + 6, 8, 2, MiniPalette.umber);
 
-    // Low stone rim: 2px top face, 7px front face.
-    fb.fillRect(x, y - 3, 8, 2, MiniPalette.warmGrey);
-    fb.bayer8(x, y - 3, 8, 2, MiniPalette.stone, threshold: 18);
-    fb.hline(x, x + 7, y - 3, MiniPalette.cream);
-    fb.hline(x, x + 7, y - 1, MiniPalette.umber);
+    // Low stone rim: a 3px top face and an 11px front face.
+    fb.fillRect(x, y - 6, 8, 3, MiniPalette.warmGrey);
+    fb.bayer8(x, y - 6, 8, 3, MiniPalette.stone, threshold: 20);
+    fb.hline(x, x + 7, y - 6, MiniPalette.cream);
+    fb.hline(x, x + 7, y - 3, MiniPalette.umber);
 
-    fb.fillRect(x, y - 1, 8, 7, MiniPalette.warmGrey);
-    fb.bayer8(x, y - 1, 8, 7, MiniPalette.stone, threshold: 14);
-    fb.vline(x, y - 1, y + 5, MiniPalette.umber);
-    fb.vline(x + 7, y - 1, y + 5, MiniPalette.umber);
-    fb.hline(x, x + 7, y + 2, MiniPalette.umber);
-    fb.hline(x, x + 7, y + 5, MiniPalette.umber);
-    fb.vline(x + 3, y, y + 1, MiniPalette.umber);
+    fb.fillRect(x, y - 3, 8, 11, MiniPalette.warmGrey);
+    fb.bayer8(x, y - 3, 8, 11, MiniPalette.stone, threshold: 16);
+    fb.vline(x, y - 3, y + 7, MiniPalette.umber);
+    fb.vline(x + 7, y - 3, y + 7, MiniPalette.umber);
+    fb.hline(x, x + 7, y + 1, MiniPalette.umber);
+    fb.hline(x, x + 7, y + 7, MiniPalette.umber);
+    fb.vline(x + 3, y - 1, y, MiniPalette.umber);
     fb.vline(x + 6, y + 3, y + 4, MiniPalette.umber);
   }
 
   void _drawWallTile(Level level, int tx, int ty, int ox, int oy) {
-    final int x = tx * GameConfig.tileSize + ox;
-    final int y = arenaTop + ty * GameConfig.tileSize + oy;
+    final int x = fieldLeft + tx * GameConfig.tileSize + ox;
+    final int y = fieldTop + ty * GameConfig.tileSize + oy;
     final bool wallAbove = _isWall(level, tx, ty - 1);
     final bool wallBelow = _isWall(level, tx, ty + 1);
     final int seed = level.layoutSeed;
 
     if (!wallBelow) {
-      fb.checker(x, y + 5, 8, 3, MiniPalette.umber);
+      fb.checker(x, y + 6, 8, 2, MiniPalette.umber);
     }
 
     if (!wallAbove) {
-      fb.fillRect(x, y - 9, 8, 5, MiniPalette.warmGrey);
-      fb.bayer8(x, y - 9, 8, 5, MiniPalette.stone, threshold: 20);
-      fb.hline(x, x + 7, y - 9, MiniPalette.cream);
+      fb.fillRect(x, y - 16, 8, 6, MiniPalette.warmGrey);
+      fb.bayer8(x, y - 16, 8, 6, MiniPalette.stone, threshold: 22);
+      fb.hline(x, x + 7, y - 16, MiniPalette.cream);
       if (((tx * 7 + ty * 5 + seed) & 3) == 0) {
-        fb.pset(x + 2, y - 9, MiniPalette.umber);
-        fb.pset(x + 3, y - 9, MiniPalette.umber);
+        fb.pset(x + 2, y - 16, MiniPalette.umber);
+        fb.pset(x + 3, y - 16, MiniPalette.umber);
       }
-      fb.hline(x, x + 7, y - 4, MiniPalette.umber);
+      fb.hline(x, x + 7, y - 10, MiniPalette.umber);
     }
 
-    fb.fillRect(x, y - 4, 8, 10, MiniPalette.warmGrey);
-    fb.bayer8(x, y - 4, 8, 10, MiniPalette.stone, threshold: 18);
-    fb.vline(x, y - 4, y + 6, MiniPalette.umber);
-    fb.vline(x + 7, y - 4, y + 6, MiniPalette.umber);
-    fb.hline(x, x + 7, y - 1, MiniPalette.umber);
-    fb.hline(x, x + 7, y + 3, MiniPalette.umber);
-    fb.hline(x, x + 7, y + 6, MiniPalette.umber);
-    fb.pset(x + 1, y - 3, MiniPalette.cream);
-    fb.pset(x + 4, y + 1, MiniPalette.cream);
+    fb.fillRect(x, y - 10, 8, 18, MiniPalette.warmGrey);
+    fb.bayer8(x, y - 10, 8, 18, MiniPalette.stone, threshold: 18);
+    fb.vline(x, y - 10, y + 7, MiniPalette.umber);
+    fb.vline(x + 7, y - 10, y + 7, MiniPalette.umber);
+    fb.hline(x, x + 7, y - 4, MiniPalette.umber);
+    fb.hline(x, x + 7, y + 2, MiniPalette.umber);
+    fb.hline(x, x + 7, y + 7, MiniPalette.umber);
+    fb.pset(x + 1, y - 8, MiniPalette.cream);
+    fb.pset(x + 4, y - 1, MiniPalette.cream);
+    fb.pset(x + 2, y + 4, MiniPalette.cream);
 
     if (((tx * 11 + ty * 5 + seed) & 15) == 0) {
-      fb.pset(x + 5, y + 4, MiniPalette.olive);
+      fb.pset(x + 5, y + 5, MiniPalette.olive);
     }
 
     if (!wallBelow) {
-      fb.pset(x, y + 7, MiniPalette.warmGrey);
-      fb.pset(x + 2, y + 7, MiniPalette.umber);
-      fb.pset(x + 5, y + 7, MiniPalette.stone);
-      fb.pset(x + 7, y + 8, MiniPalette.umber);
+      fb.pset(x, y + 8, MiniPalette.warmGrey);
+      fb.pset(x + 2, y + 8, MiniPalette.umber);
+      fb.pset(x + 5, y + 8, MiniPalette.stone);
+      fb.pset(x + 7, y + 9, MiniPalette.umber);
     }
   }
 
   void _drawRockTile(Level level, int tx, int ty, int ox, int oy) {
-    final int x = tx * GameConfig.tileSize + ox;
-    final int y = arenaTop + ty * GameConfig.tileSize + oy;
+    final int x = fieldLeft + tx * GameConfig.tileSize + ox;
+    final int y = fieldTop + ty * GameConfig.tileSize + oy;
     final int variant =
         ((tx * 7 + ty * 13 + level.layoutSeed) & 0x7FFFFFFF) %
         SpriteLibrary.rocks.length;
@@ -362,15 +412,15 @@ class SceneRenderer {
   }
 
   void _drawTree(int tx, int ty, int ox, int oy) {
-    final int x = tx * GameConfig.tileSize + ox - 3;
-    final int y = arenaTop + (ty + 1) * GameConfig.tileSize + oy - 19;
+    final int x = fieldLeft + tx * GameConfig.tileSize + ox - 3;
+    final int y = fieldTop + (ty + 1) * GameConfig.tileSize + oy - 19;
     fb.checker(x + 4, y + 16, 7, 3, MiniPalette.umber);
     fb.blit(SpriteLibrary.tree, x, y);
   }
 
   void _drawSoldier(Soldier soldier, int ox, int oy) {
-    final int cx = soldier.pos.x.round() + ox;
-    final int cy = arenaTop + soldier.pos.y.round() + oy;
+    final int cx = fieldLeft + soldier.pos.x.round() + ox;
+    final int cy = fieldTop + soldier.pos.y.round() + oy;
     if (!soldier.alive) {
       _drawCorpse(soldier, cx, cy);
       return;
@@ -483,9 +533,9 @@ class SceneRenderer {
   }
 
   void _drawReloadBar(Soldier soldier, int ox, int oy) {
-    final int cx = soldier.pos.x.round() + ox;
-    final int cy = arenaTop + soldier.pos.y.round() + oy;
-    final int y = cy - 16;
+    final int cx = fieldLeft + soldier.pos.x.round() + ox;
+    final int cy = fieldTop + soldier.pos.y.round() + oy;
+    final int y = cy - 17;
     if (y < arenaTop) return;
     final int filled = (soldier.reloadProgress * 7).round().clamp(0, 7);
     if (filled <= 0) return;
@@ -547,14 +597,20 @@ class SceneRenderer {
   void _drawBullets(Match match, int ox, int oy) {
     for (final Bullet bullet in match.bullets) {
       final Vec2 direction = bullet.vel.normalized();
-      final int x = bullet.pos.x.round() + ox;
-      final int y = arenaTop + bullet.pos.y.round() + oy;
-      for (int i = 1; i <= 4; i++) {
+      final int x = fieldLeft + bullet.pos.x.round() + ox;
+      final int y = fieldTop + bullet.pos.y.round() + oy;
+      for (int i = 1; i <= 6; i++) {
         final int tx = (x - direction.x * i).round();
         final int ty = (y - direction.y * i).round();
-        fb.pset(tx, ty, i <= 2 ? MiniPalette.straw : MiniPalette.cream);
+        fb.fillRect(
+          tx,
+          ty,
+          2,
+          2,
+          i <= 3 ? MiniPalette.straw : MiniPalette.cream,
+        );
       }
-      fb.fillRect(x - 1, y - 1, 2, 2, MiniPalette.cream);
+      fb.fillRect(x - 1, y - 1, 3, 3, MiniPalette.cream);
     }
   }
 
@@ -566,8 +622,8 @@ class SceneRenderer {
           ((particle.pos.x.round() + particle.pos.y.round()) & 1) == 0) {
         continue;
       }
-      final int x = particle.pos.x.round() + ox;
-      final int y = arenaTop + particle.pos.y.round() + oy;
+      final int x = fieldLeft + particle.pos.x.round() + ox;
+      final int y = fieldTop + particle.pos.y.round() + oy;
       fb.fillRect(x, y, particle.size, particle.size, particle.color);
     }
   }
@@ -579,45 +635,48 @@ class SceneRenderer {
   void _drawHud(Game game, Match match) {
     // A warm paper header strip, not an arcade black bar.
     fb.fillRect(0, 0, GameConfig.screenWidth, arenaTop, MiniPalette.paper);
+    fb.hline(0, GameConfig.screenWidth - 1, arenaTop - 1, MiniPalette.umber);
 
-    BitmapFont.draw(fb, 'P1', 3, 3, MiniPalette.blue);
+    BitmapFont.draw(fb, 'P1', 6, 5, MiniPalette.blue, scale: 2);
     for (int i = 0; i < GameConfig.roundsToWin; i++) {
-      _drawPip(13 + i * 5, 4, MiniPalette.blue, match.scores[0] > i);
+      _drawPip(31 + i * 10, 7, MiniPalette.blue, match.scores[0] > i);
     }
 
-    BitmapFont.drawRight(fb, 'P2', 125, 3, MiniPalette.brick);
+    BitmapFont.drawRight(fb, 'P2', 314, 5, MiniPalette.brick, scale: 2);
     for (int i = 0; i < GameConfig.roundsToWin; i++) {
-      _drawPip(100 + i * 5, 4, MiniPalette.brick, match.scores[1] > i);
+      _drawPip(264 + i * 10, 7, MiniPalette.brick, match.scores[1] > i);
     }
 
     final String roundText = 'R${match.roundNumber}';
     final String timeText = _formatClock(match.secondsLeft);
     final int totalWidth =
-        BitmapFont.widthOf(roundText) + 3 + BitmapFont.widthOf(timeText);
+        BitmapFont.widthOf(roundText, scale: 2) +
+        5 +
+        BitmapFont.widthOf(timeText, scale: 2);
     final int cx = (GameConfig.screenWidth - totalWidth) ~/ 2;
-    BitmapFont.draw(fb, roundText, cx, 3, MiniPalette.ink);
+    BitmapFont.draw(fb, roundText, cx, 5, MiniPalette.ink, scale: 2);
     BitmapFont.draw(
       fb,
       timeText,
-      cx + BitmapFont.widthOf(roundText) + 3,
-      3,
+      cx + BitmapFont.widthOf(roundText, scale: 2) + 5,
+      5,
       match.secondsLeft <= 10 ? MiniPalette.brick : MiniPalette.ink,
+      scale: 2,
     );
 
     final String mode = game.mode == GameMode.vsCpu ? 'CPU' : '2P';
     final String seed = (match.level.seed % 100000).toString().padLeft(5, '0');
-    BitmapFont.drawCentered(fb, '$mode SEED $seed', 9, MiniPalette.warmGrey);
-
-    fb.hline(0, GameConfig.screenWidth - 1, 15, MiniPalette.umber);
+    BitmapFont.drawCentered(fb, '$mode  SEED $seed', 20, MiniPalette.warmGrey);
   }
 
   void _drawPip(int x, int y, int color, bool filled) {
     if (filled) {
-      fb.fillRect(x, y, 3, 3, color);
-      fb.pset(x + 1, y, MiniPalette.cream);
+      fb.fillRect(x, y, 5, 5, color);
+      fb.pset(x + 2, y, MiniPalette.cream);
+      fb.pset(x + 2, y + 4, MiniPalette.umber);
     } else {
-      fb.rect(x, y, 3, 3, MiniPalette.warmGrey);
-      fb.pset(x + 1, y + 1, MiniPalette.paper);
+      fb.rect(x, y, 5, 5, MiniPalette.warmGrey);
+      fb.pset(x + 2, y + 2, MiniPalette.paper);
     }
   }
 
@@ -641,6 +700,7 @@ class SceneRenderer {
 
   void _renderTitleOblique(Game game, double time) {
     final Level level = game.preview;
+    _drawPage();
     _drawTerrain(level, 0, 0);
 
     final Soldier blue = Soldier(player: 0, pos: level.spawnA, aim: Vec2.right);
@@ -672,77 +732,92 @@ class SceneRenderer {
       MiniPalette.cream,
       threshold: 56,
     );
-    _panel(6, 12, 116, 108, border: MiniPalette.umber);
+    _panel(32, 36, 256, 168, border: MiniPalette.umber);
 
     final int titleX =
-        (GameConfig.screenWidth - BitmapFont.widthOf('SNIPER', scale: 4)) ~/ 2;
-    BitmapFont.draw(fb, 'SNIPER', titleX + 2, 21, MiniPalette.umber, scale: 4);
-    BitmapFont.draw(fb, 'SNIPER', titleX, 19, MiniPalette.brick, scale: 4);
+        (GameConfig.screenWidth - BitmapFont.widthOf('SNIPER', scale: 5)) ~/ 2;
+    BitmapFont.draw(fb, 'SNIPER', titleX + 3, 53, MiniPalette.umber, scale: 5);
+    BitmapFont.draw(fb, 'SNIPER', titleX, 50, MiniPalette.brick, scale: 5);
 
-    BitmapFont.drawCentered(fb, 'COVER FIRE', 44, MiniPalette.warmGrey);
-    fb.hline(34, 93, 51, MiniPalette.umber);
+    BitmapFont.drawCentered(
+      fb,
+      'COVER FIRE',
+      86,
+      MiniPalette.warmGrey,
+      scale: 2,
+    );
+    fb.hline(80, 240, 104, MiniPalette.umber);
 
-    _modeLine('1  TWO PLAYERS', 58, game.mode == GameMode.twoPlayers);
-    _modeLine('2  VS CPU', 68, game.mode == GameMode.vsCpu);
+    _modeLine('1  TWO PLAYERS', 114, game.mode == GameMode.twoPlayers);
+    _modeLine('2  VS CPU', 132, game.mode == GameMode.vsCpu);
 
     final bool blink = ((time * 2).floor() % 2) == 0;
     BitmapFont.drawCentered(
       fb,
       'ENTER  START',
-      82,
+      152,
       blink ? MiniPalette.brick : MiniPalette.olive,
+      scale: 2,
     );
     BitmapFont.drawCentered(
       fb,
       'R  NEW MAP    M  ${game.muted ? 'SOUND OFF' : 'SOUND ON'}',
-      92,
+      172,
       MiniPalette.warmGrey,
     );
     BitmapFont.drawCentered(
       fb,
-      'V VIEW  ARROWS+Z WASD+SPACE',
-      101,
+      'P1 ARROWS+Z   P2 WASD+SPACE   V VIEW',
+      182,
       MiniPalette.warmGrey,
     );
     BitmapFont.drawCentered(
       fb,
       'SEED ${(game.seed % 100000).toString().padLeft(5, '0')}  '
       '${game.camera == CameraMode.isometric ? 'ISO' : '3Q'}',
-      111,
+      192,
       MiniPalette.warmGrey,
     );
   }
 
   void _modeLine(String label, int y, bool selected) {
     if (selected) {
-      BitmapFont.draw(fb, '>', 26, y, MiniPalette.clay);
-      BitmapFont.draw(fb, label, 34, y, MiniPalette.olive);
+      BitmapFont.draw(fb, '>', 78, y, MiniPalette.clay, scale: 2);
+      BitmapFont.draw(fb, label, 94, y, MiniPalette.olive, scale: 2);
     } else {
-      BitmapFont.draw(fb, label, 34, y, MiniPalette.warmGrey);
+      BitmapFont.draw(fb, label, 94, y, MiniPalette.warmGrey, scale: 2);
     }
   }
 
   void _drawRoundIntro(Match match) {
-    fb.bayer8(0, 44, 128, 40, MiniPalette.cream, threshold: 52);
+    fb.bayer8(0, 96, 320, 56, MiniPalette.cream, threshold: 52);
     _textCenterShadow(
       'ROUND ${match.roundNumber}',
-      50,
+      104,
       MiniPalette.ink,
-      scale: 2,
+      scale: 3,
     );
     final bool fight = match.phaseTimer < 0.55;
     BitmapFont.drawCenteredShadow(
       fb,
       fight ? 'FIGHT!' : 'READY',
-      70,
+      134,
       fight ? MiniPalette.brick : MiniPalette.olive,
+      scale: 2,
     );
-    if (fight) fb.hline(52, 75, 78, MiniPalette.brick);
+    if (fight) fb.hline(128, 192, 144, MiniPalette.brick);
   }
 
   void _drawRoundOver(Match match) {
-    fb.bayer8(0, arenaTop, 128, 112, MiniPalette.cream, threshold: 56);
-    _panel(18, 44, 92, 42);
+    fb.bayer8(
+      0,
+      arenaTop,
+      GameConfig.screenWidth,
+      GameConfig.screenHeight - arenaTop,
+      MiniPalette.cream,
+      threshold: 56,
+    );
+    _panel(88, 92, 144, 64);
 
     final int? winner = match.roundWinner;
     final String label = winner == null
@@ -752,17 +827,17 @@ class SceneRenderer {
         ? MiniPalette.olive
         : (winner == 0 ? MiniPalette.blue : MiniPalette.brick);
 
-    _textCenterShadow(label, 50, color, scale: 2);
+    _textCenterShadow(label, 100, color, scale: 2);
     _textCenterShadow(
       '${match.scores[0]} - ${match.scores[1]}',
-      66,
+      120,
       MiniPalette.ink,
-      scale: 2,
+      scale: 3,
     );
     BitmapFont.drawCentered(
       fb,
       match.matchWinner == null ? 'NEXT ROUND' : 'MATCH OVER',
-      78,
+      145,
       MiniPalette.warmGrey,
     );
   }
@@ -776,28 +851,29 @@ class SceneRenderer {
       MiniPalette.cream,
       threshold: 56,
     );
-    _panel(12, 36, 104, 56);
-    BitmapFont.drawCentered(fb, 'MATCH OVER', 41, MiniPalette.warmGrey);
+    _panel(64, 72, 192, 96);
+    BitmapFont.drawCentered(fb, 'MATCH OVER', 82, MiniPalette.warmGrey);
 
     final int winner = match.matchWinner ?? 0;
     _textCenterShadow(
       winner == 0 ? 'BLUE WINS' : 'RED WINS',
-      50,
+      98,
       winner == 0 ? MiniPalette.blue : MiniPalette.brick,
-      scale: 2,
+      scale: 3,
     );
     _textCenterShadow(
       '${match.scores[0]} - ${match.scores[1]}',
-      68,
+      124,
       MiniPalette.ink,
-      scale: 2,
+      scale: 3,
     );
     final bool blink = ((time * 2).floor() % 2) == 0;
     BitmapFont.drawCentered(
       fb,
       'ENTER REMATCH',
-      82,
+      150,
       blink ? MiniPalette.brick : MiniPalette.olive,
+      scale: 2,
     );
   }
 
@@ -810,16 +886,16 @@ class SceneRenderer {
       MiniPalette.cream,
       threshold: 56,
     );
-    _panel(24, 44, 80, 40);
-    _textCenterShadow('PAUSED', 50, MiniPalette.ink, scale: 2);
-    BitmapFont.drawCentered(fb, 'ESC RESUMES', 68, MiniPalette.warmGrey);
-    BitmapFont.drawCentered(fb, 'R RESTARTS', 77, MiniPalette.warmGrey);
+    _panel(88, 92, 144, 64);
+    _textCenterShadow('PAUSED', 100, MiniPalette.ink, scale: 3);
+    BitmapFont.drawCentered(fb, 'ESC RESUMES', 132, MiniPalette.warmGrey);
+    BitmapFont.drawCentered(fb, 'R RESTARTS', 142, MiniPalette.warmGrey);
   }
 
   void _panel(int x, int y, int w, int h, {int border = MiniPalette.umber}) {
     // Soft paper-card shadow.
-    fb.bayer8(x + 3, y + 4, w, h, MiniPalette.umber, threshold: 12);
-    fb.bayer8(x + 2, y + 2, w, h, MiniPalette.umber, threshold: 5);
+    fb.bayer8(x + 6, y + 8, w, h, MiniPalette.umber, threshold: 8);
+    fb.bayer8(x + 3, y + 4, w, h, MiniPalette.umber, threshold: 4);
 
     fb.fillRect(x, y, w, h, MiniPalette.paper);
     fb.rect(x, y, w, h, border);
@@ -845,10 +921,10 @@ class SceneRenderer {
   void _renderDebug(Game game, double time) {
     final Match? match = game.match;
     if (match == null) {
-      fb.fillRect(0, 20, 80, 20, MiniPalette.paper);
-      fb.rect(0, 20, 80, 20, MiniPalette.umber);
-      BitmapFont.draw(fb, 'DBG TITLE', 2, 23, MiniPalette.olive);
-      BitmapFont.draw(fb, 'SEED ${game.seed}', 2, 30, MiniPalette.olive);
+      fb.fillRect(8, 40, 150, 22, MiniPalette.paper);
+      fb.rect(8, 40, 150, 22, MiniPalette.umber);
+      BitmapFont.draw(fb, 'DBG TITLE', 12, 44, MiniPalette.olive);
+      BitmapFont.draw(fb, 'SEED ${game.seed}', 12, 52, MiniPalette.olive);
       return;
     }
 
@@ -857,59 +933,69 @@ class SceneRenderer {
     if (game.camera == CameraMode.isometric) {
       _iso.drawDebugGrid(match);
     } else {
-      for (int x = 8; x < 128; x += 8) {
-        fb.vline(x, arenaTop, 127, MiniPalette.warmGrey);
+      for (int x = 8; x < GameConfig.arenaWidth; x += 8) {
+        fb.vline(
+          fieldLeft + x,
+          fieldTop,
+          fieldTop + GameConfig.arenaHeight - 1,
+          MiniPalette.warmGrey,
+        );
       }
-      for (int y = arenaTop; y < 128; y += 8) {
-        fb.hline(0, 127, y, MiniPalette.warmGrey);
+      for (int y = 8; y < GameConfig.arenaHeight; y += 8) {
+        fb.hline(
+          fieldLeft,
+          fieldLeft + GameConfig.arenaWidth - 1,
+          fieldTop + y,
+          MiniPalette.warmGrey,
+        );
       }
 
       final bool clear = hasLineOfSight(match.level, a.pos, b.pos);
       fb.line(
-        a.pos.x.round(),
-        arenaTop + a.pos.y.round(),
-        b.pos.x.round(),
-        arenaTop + b.pos.y.round(),
+        fieldLeft + a.pos.x.round(),
+        fieldTop + a.pos.y.round(),
+        fieldLeft + b.pos.x.round(),
+        fieldTop + b.pos.y.round(),
         clear ? MiniPalette.olive : MiniPalette.brick,
       );
     }
 
-    fb.fillRect(0, arenaTop, 88, 38, MiniPalette.paper);
-    fb.rect(0, arenaTop, 88, 38, MiniPalette.umber);
+    fb.fillRect(0, arenaTop, 180, 40, MiniPalette.paper);
+    fb.rect(0, arenaTop, 180, 40, MiniPalette.umber);
     BitmapFont.draw(
       fb,
       'DBG ${_phaseName(match.phase)}',
-      2,
-      arenaTop + 2,
+      3,
+      arenaTop + 3,
       MiniPalette.olive,
     );
     BitmapFont.draw(
       fb,
       'SEED ${match.level.seed}',
-      2,
-      arenaTop + 8,
+      3,
+      arenaTop + 9,
       MiniPalette.olive,
     );
     BitmapFont.draw(
       fb,
       'P1 ${a.pos.x.round()},${a.pos.y.round()} RL${a.reload.toStringAsFixed(1)}',
-      2,
-      arenaTop + 14,
+      3,
+      arenaTop + 15,
       MiniPalette.blue,
     );
     BitmapFont.draw(
       fb,
       'P2 ${b.pos.x.round()},${b.pos.y.round()} RL${b.reload.toStringAsFixed(1)}',
-      2,
-      arenaTop + 20,
+      3,
+      arenaTop + 21,
       MiniPalette.brick,
     );
     BitmapFont.draw(
       fb,
       'T ${time.toStringAsFixed(1)}  '
       '${game.camera == CameraMode.isometric ? 'ISO' : '3Q'}',
-      2,
-      arenaTop + 26,
+      3,
+      arenaTop + 27,
       MiniPalette.warmGrey,
     );
   }

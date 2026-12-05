@@ -35,8 +35,8 @@ void main() {
               final pos = match.soldiers[i].pos;
               expect(pos.x, greaterThan(0));
               expect(pos.y, greaterThan(0));
-              expect(pos.x, lessThan(128));
-              expect(pos.y, lessThan(112));
+              expect(pos.x, lessThan(GameConfig.arenaWidth.toDouble()));
+              expect(pos.y, lessThan(GameConfig.arenaHeight.toDouble()));
               expect(
                 match.level.isSolidAt(pos.x, pos.y),
                 isFalse,

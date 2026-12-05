@@ -133,10 +133,13 @@ void main() {
       final SceneRenderer renderer = SceneRenderer();
       renderer.render(game, 0.5);
       final Set<int> colors = renderer.fb.pixels.toSet();
-      expect(renderer.fb.pixels.length, 128 * 128);
+      expect(
+        renderer.fb.pixels.length,
+        GameConfig.screenWidth * GameConfig.screenHeight,
+      );
       expect(colors.length, greaterThan(6));
       expect(colors, contains(MiniPalette.cream));
-      expect(colors, contains(MiniPalette.ink));
+      expect(colors, contains(MiniPalette.umber));
     });
 
     test('renders both isometric and oblique cameras', () {

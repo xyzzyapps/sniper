@@ -14,11 +14,15 @@ import 'package:sniper/src/render/scene_renderer.dart';
 /// build/preview/seed_sheet.png.
 void main() {
   const List<int> seeds = <int>[1, 2, 3, 4, 5, 6, 7, 8];
-  const int columns = 4;
-  const int frame = 128;
-  const int rows = 2;
+  const int columns = 2;
+  const int frameWidth = GameConfig.screenWidth;
+  const int frameHeight = GameConfig.screenHeight;
+  const int rows = 4;
 
-  final Framebuffer sheet = Framebuffer(columns * frame, rows * frame);
+  final Framebuffer sheet = Framebuffer(
+    columns * frameWidth,
+    rows * frameHeight,
+  );
   final SceneRenderer renderer = SceneRenderer();
 
   for (int i = 0; i < seeds.length; i++) {
@@ -41,19 +45,19 @@ void main() {
 
     final int col = i % columns;
     final int row = i ~/ columns;
-    for (int y = 0; y < frame; y++) {
-      for (int x = 0; x < frame; x++) {
+    for (int y = 0; y < frameHeight; y++) {
+      for (int x = 0; x < frameWidth; x++) {
         sheet.pset(
-          col * frame + x,
-          row * frame + y,
-          renderer.fb.pixels[y * frame + x],
+          col * frameWidth + x,
+          row * frameHeight + y,
+          renderer.fb.pixels[y * frameWidth + x],
         );
       }
     }
   }
 
   Directory('build/preview').createSync(recursive: true);
-  _writePng(sheet, 'build/preview/seed_sheet.png', scale: 2);
+  _writePng(sheet, 'build/preview/seed_sheet.png', scale: 1);
   stdout.writeln('Wrote build/preview/seed_sheet.png');
 }
 

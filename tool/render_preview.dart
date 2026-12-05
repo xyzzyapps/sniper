@@ -20,15 +20,15 @@ void main() {
   final Game titleGame = Game(seed: 20260117);
   final SceneRenderer titleRenderer = SceneRenderer();
   titleRenderer.render(titleGame, 0.4);
-  _writePng(titleRenderer.fb, '${out.path}/01_title.png', scale: 4);
+  _writePng(titleRenderer.fb, '${out.path}/01_title.png', scale: 3);
 
   final Game actionGame = Game(seed: 20260117);
   actionGame.startMatch();
   final Match match = actionGame.match!;
   _skipIntro(match);
 
-  match.soldiers[0].pos = _freeSpot(match.level, 4, 7);
-  match.soldiers[1].pos = _freeSpot(match.level, 11, 6);
+  match.soldiers[0].pos = _freeSpot(match.level, 8, 10);
+  match.soldiers[1].pos = _freeSpot(match.level, 16, 8);
   match.soldiers[0].aim = (match.soldiers[1].pos - match.soldiers[0].pos)
       .normalized();
   match.soldiers[1].aim = (match.soldiers[0].pos - match.soldiers[1].pos)
@@ -43,25 +43,25 @@ void main() {
   }
   final SceneRenderer actionRenderer = SceneRenderer();
   actionRenderer.render(actionGame, 2.0);
-  _writePng(actionRenderer.fb, '${out.path}/02_action.png', scale: 4);
+  _writePng(actionRenderer.fb, '${out.path}/02_action.png', scale: 3);
 
   // Paused overlay.
   actionGame.screen = GameScreen.paused;
   final SceneRenderer pausedRenderer = SceneRenderer();
   pausedRenderer.render(actionGame, 2.4);
-  _writePng(pausedRenderer.fb, '${out.path}/03_paused.png', scale: 4);
+  _writePng(pausedRenderer.fb, '${out.path}/03_paused.png', scale: 3);
 
   // Debug overlay.
   actionGame.screen = GameScreen.playing;
   actionGame.debug = true;
   final SceneRenderer debugRenderer = SceneRenderer();
   debugRenderer.render(actionGame, 2.6);
-  _writePng(debugRenderer.fb, '${out.path}/04_debug.png', scale: 4);
+  _writePng(debugRenderer.fb, '${out.path}/04_debug.png', scale: 3);
 
   // Round-over overlay with a score.
   final Match overMatch = actionGame.match!;
   overMatch.soldiers[1].alive = false;
-  overMatch.soldiers[1].pos = const Vec2(70, 56);
+  overMatch.soldiers[1].pos = const Vec2(110, 80);
   overMatch.scores[0] = 1;
   overMatch.roundWinner = 0;
   overMatch.phase = MatchPhase.roundOver;
@@ -69,7 +69,7 @@ void main() {
   actionGame.debug = false;
   final SceneRenderer overRenderer = SceneRenderer();
   overRenderer.render(actionGame, 3.0);
-  _writePng(overRenderer.fb, '${out.path}/05_round_over.png', scale: 4);
+  _writePng(overRenderer.fb, '${out.path}/05_round_over.png', scale: 3);
 
   // Match results overlay.
   overMatch.scores[0] = 3;
@@ -79,7 +79,7 @@ void main() {
   actionGame.screen = GameScreen.results;
   final SceneRenderer resultRenderer = SceneRenderer();
   resultRenderer.render(actionGame, 3.4);
-  _writePng(resultRenderer.fb, '${out.path}/06_results.png', scale: 4);
+  _writePng(resultRenderer.fb, '${out.path}/06_results.png', scale: 3);
 
   stdout.writeln('Wrote preview frames to ${out.path}');
 }

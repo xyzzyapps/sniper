@@ -1,6 +1,6 @@
 # TODO - SNIPER
 
-Status: complete for v0.4.0
+Status: complete for v0.5.0
 
 ## Phase 1 - Scaffold
 - [x] Create Dart project metadata (`pubspec.yaml`, analysis options, gitignore)
@@ -20,15 +20,15 @@ Status: complete for v0.4.0
 - [x] Tests: AI fires with LOS, seeks cover while reloading, eventually hits an idle target
 - [x] AI-vs-AI soak test and deterministic replay test
 
-## Phase 4 - Rendering (PICO-8 style)
-- [x] Indexed 128x128 framebuffer and pixel primitives
+## Phase 4 - Rendering
+- [x] Indexed framebuffer and pixel primitives (now 320x240)
 - [x] 3x5 bitmap font, sprite art (soldiers, trees, rocks, walls)
 - [x] Scene renderer: dithered terrain, pseudo-3D cover, particles, HUD
 - [x] Unit tests: framebuffer primitives, font/sprite bounds
 - [x] Visual tuning pass from rendered previews (terrain, overlays, pips, bars)
 
 ## Phase 5 - Web shell
-- [x] Canvas bootstrap, nearest-neighbor scaling, CRT overlay
+- [x] Canvas bootstrap, integer nearest-neighbor scaling, warm paper shell
 - [x] Keyboard input bindings (2P and CPU modes)
 - [x] Generated chiptune-style audio (no external assets)
 - [x] Title, round intro, round over, match over, pause screens
@@ -85,13 +85,31 @@ Status: complete for v0.4.0
 - [x] Update docs/SPEC/README and credit the MIT skill
 - [x] Run format, analyze, test and JS build
 
+## Phase 10 - Native 320x240 and larger arena
+- [x] Move the framebuffer to 320x240 with a 32px paper HUD
+- [x] Grow the arena to 24x20 tiles (192x160 world pixels)
+- [x] Retune the isometric projection to 0.78 / 0.54, origin 148,41
+- [x] Centre the oblique field at (64,56) with a board edge and shadow
+- [x] Taller isometric/oblique stone walls and two seams per face
+- [x] Replace isometric rock cubes with boulder billboards
+- [x] Add 7x4 team pennants for occlusion readability
+- [x] Soften the grass dither coverage
+- [x] Retune cover density and validation for the larger grid
+- [x] Retune player speed, ballistics, AI range and round clock
+- [x] Rebuild the HUD, title, pause, round and results cards at 320x240
+- [x] Update browser integer scaling breakpoints to 320/480/640/960 px
+- [x] Re-render previews, seed sheet and headless Chrome screenshots
+- [x] Update docs/SPEC/README
+- [x] Run format, analyze, test and JS build
+
 ## Verification snapshot
 - Automated tests: 69 passing.
 - Web bundle: `dart compile js -O2 -o web/main.dart.js web/main.dart` succeeds.
-- Browser: headless Chrome screenshots verified the paper page, miniature isometric scene, oblique comparison and round card.
+- Browser: headless Chrome screenshots verified the 320x240 title, isometric scene, oblique board, debug overlay and round card.
+- AI: debug screenshot after 20 simulated seconds showed CPU scoring on the larger arena; AI-vs-AI soak passes.
 - Visual tools: `tool/render_preview.dart` and `tool/seed_sheet.dart` regenerate PNGs.
 - Dev server: `dart run tool/serve.dart` serves HTML and JS with no-cache headers.
-- Commits: v0.2.0 at `5bc2c4e`, v0.3.0 at `121b603`; v0.4.0 is the current miniature-style release.
+- Commits: v0.2.0 at `5bc2c4e`, v0.3.0 at `121b603`, v0.4.0 at `77baf6a`; v0.5.0 is the current native-resolution release.
 
 ## Future work
 - Gamepad, mouse aim and touch controls.
@@ -100,5 +118,6 @@ Status: complete for v0.4.0
 - Campaign progression and more arena themes.
 - Replay files, seed entry and shareable match codes.
 - Native PICO-8 cart export.
-- Higher internal resolution (320x240) for finer miniature detail.
 - Diagonal-facing soldier sprites and richer leaf-cluster trees.
+- More ruin styles, paths and environmental set pieces.
+- Optional zoom or camera follow on the larger arena.

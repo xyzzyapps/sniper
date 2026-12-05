@@ -1,6 +1,6 @@
 name: sniper
 description: SNIPER - a PICO-8 style two-player cover shooter with procedural arenas.
-version: 0.4.0
+version: 0.5.0
 publish_to: none
 
 environment:
