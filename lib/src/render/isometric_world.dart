@@ -54,8 +54,7 @@ class IsometricWorld {
     _drawBackground();
     _drawGround(match.level);
     _drawDecor(match.level);
-    _drawWorld(match.level, match.soldiers);
-    _drawBullets(match);
+    _drawWorld(match.level, match.soldiers, bullets: match.bullets);
     _drawParticles(match);
   }
 
@@ -241,6 +240,7 @@ class IsometricWorld {
     Level level,
     List<Soldier> soldiers, {
     bool drawReloadBars = true,
+    List<Bullet> bullets = const <Bullet>[],
   }) {
     final List<_IsoDrawable> drawables = <_IsoDrawable>[];
 
@@ -280,6 +280,19 @@ class IsometricWorld {
           2,
           soldier.pos.x,
           () => _drawSoldier(soldier),
+        ),
+      );
+    }
+
+    // Bullets join the world depth sort so cover in front hides them instead of
+    // letting the trail appear to pass through a wall, rock or tree.
+    for (final Bullet bullet in bullets) {
+      drawables.add(
+        _IsoDrawable(
+          bullet.pos.x + bullet.pos.y,
+          3,
+          bullet.pos.x,
+          () => _drawBullet(bullet),
         ),
       );
     }
@@ -675,27 +688,19 @@ class IsometricWorld {
     }
   }
 
-  void _drawBullets(Match match) {
-    for (final Bullet bullet in match.bullets) {
-      final int x = _px(bullet.pos.x, bullet.pos.y);
-      final int y = _py(bullet.pos.x, bullet.pos.y);
-      final Vec2 screenVel = Vec2(
-        bullet.vel.x - bullet.vel.y,
-        (bullet.vel.x + bullet.vel.y) * (scaleY / scaleX),
-      ).normalized();
-      for (int i = 1; i <= 6; i++) {
-        final int tx = (x - screenVel.x * i).round();
-        final int ty = (y - screenVel.y * i).round();
-        fb.fillRect(
-          tx,
-          ty,
-          2,
-          2,
-          i <= 3 ? MiniPalette.straw : MiniPalette.cream,
-        );
-      }
-      fb.fillRect(x - 1, y - 1, 3, 3, MiniPalette.cream);
+  void _drawBullet(Bullet bullet) {
+    final int x = _px(bullet.pos.x, bullet.pos.y);
+    final int y = _py(bullet.pos.x, bullet.pos.y);
+    final Vec2 screenVel = Vec2(
+      bullet.vel.x - bullet.vel.y,
+      (bullet.vel.x + bullet.vel.y) * (scaleY / scaleX),
+    ).normalized();
+    for (int i = 1; i <= 6; i++) {
+      final int tx = (x - screenVel.x * i).round();
+      final int ty = (y - screenVel.y * i).round();
+      fb.fillRect(tx, ty, 2, 2, i <= 3 ? MiniPalette.straw : MiniPalette.cream);
     }
+    fb.fillRect(x - 1, y - 1, 3, 3, MiniPalette.cream);
   }
 
   void _drawParticles(Match match) {

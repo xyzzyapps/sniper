@@ -241,7 +241,7 @@ class Match {
       for (int i = 0; i < steps; i++) {
         bullet.pos = bullet.pos + step;
 
-        if (level.isSolidAt(bullet.pos.x, bullet.pos.y)) {
+        if (circleOverlapsSolid(level, bullet.pos, GameConfig.bulletRadius)) {
           bullet.dead = true;
           _events.add(BulletHitWall(bullet.pos));
           _impactParticles(bullet.pos);

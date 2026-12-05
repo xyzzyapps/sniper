@@ -1,6 +1,6 @@
 # SNIPER - Software Requirements and Architecture Specification
 
-Version: 0.6.0  
+Version: 0.7.0  
 Status: implemented and verified  
 Date: 2026-12-04  
 Audience: maintainers and future implementation agents
@@ -133,8 +133,10 @@ pixel alignment, and it is available to both sides.
 ### FR-8 Bullets
 
 - Bullets MUST be simulated with substeps of at most 1.1 px to prevent tunnelling.
-- A bullet MUST die on a solid tile, emit `BulletHitWall`, spawn impact
-  particles and apply light camera shake.
+- A bullet MUST die when its 1.1 px-radius circle overlaps a solid tile, emit
+  `BulletHitWall`, spawn impact particles and apply light camera shake. The
+  circle test prevents rounds from clipping the corner of a pillar, boulder or
+  tree tile.
 - A bullet MUST kill a living opponent when within 3.0 px of the opponent's
   centre plus the bullet radius.
 - Bullets MUST NOT collide with their owner.
@@ -265,13 +267,14 @@ It MUST use the same movement, reload, bullet and cover rules as the player.
 | Tile size | 8 px |
 | Frame rate | fixed 60 simulation ticks/s |
 | Scaling | fluid 4:3 CSS, max 960 px wide, pixelated nearest-neighbour |
-| Page shell | warm paper page, soft card shadow, touch pad below or at the edges |
+| Page shell | warm paper page, soft card shadow, touch joystick below or at the edges |
 
 The canvas element is created at 320x240 and stretched with CSS to a fluid
 4:3 box. Its width is the smallest of 960 px, the viewport width minus page
 padding, and a height-aware 4:3 fit that leaves room for the caption or touch
-pad. In landscape touch mode the pad and action buttons move to the page edges
-so the field stays large. The canvas uses `image-rendering: pixelated`.
+joystick. In landscape touch mode the joystick and action buttons move to the
+page edges so the field stays large. The canvas uses
+`image-rendering: pixelated`.
 `CanvasView` writes RGBA bytes into an `ImageData` and calls `putImageData` once
 per animation frame.
 
@@ -693,20 +696,22 @@ Isometric branch:
 3. Stipple the ground by inverse-projecting screen pixels into world pixels;
    the edge dissolves through a wobbled dither fade.
 4. Draw decor at projected positions.
-5. Build a drawable list of wall blocks, rocks, trees and soldiers keyed by
-   world `x + y`, then type order (cover 0, tree 1, soldier 2), then x.
+5. Build a drawable list of wall blocks, rocks, trees, soldiers and bullets
+   keyed by world `x + y`, then type order (cover 0, tree 1, soldier 2,
+   bullet 3), then x.
 6. Sort and draw the blocks/billboards.
 7. Draw reload indicators and team markers in a late UI pass.
-8. Draw bullets and particles at projected positions.
+8. Draw particles at projected positions.
 
 Oblique branch:
 
 1. Draw the sage overscan rectangle, 8x8 grass dither, blades, decor and floor
    edge.
-2. Build a drawable list of walls, rocks, trees and soldiers keyed by base Y.
+2. Build a drawable list of walls, rocks, trees, soldiers and bullets keyed by
+   base Y.
 3. Sort and draw the world.
 4. Draw reload indicators in a late UI pass.
-5. Draw bullets and particles.
+5. Draw particles.
 
 Both branches:
 
@@ -789,14 +794,17 @@ inside the 320x240 page. The isometric camera uses the paper-page fade in 10.10.
 
 ### 10.6 Draw order and occlusion
 
-Every wall, rock, tree and soldier is a drawable keyed by base Y. Sorting is
-ascending by Y, then by type order (cover 0, tree 1, soldier 2), then by x. A
-soldier north of a wall or tree therefore draws first and can be occluded by the
-cover in front of them; a soldier south of it draws later and appears in front.
+Every wall, rock, tree, soldier and bullet is a drawable keyed by base Y.
+Sorting is ascending by Y, then by type order (cover 0, tree 1, soldier 2,
+bullet 3), then by x. A soldier north of a wall or tree therefore draws first
+and can be occluded by the cover in front of them; a soldier south of it draws
+later and appears in front. A bullet behind a wall is hidden, so its trail
+cannot appear to pass through cover.
 
 Reload indicators are drawn after the whole world as a UI pass, so they remain
-visible even when the soldier is behind cover. Bullets and particles are drawn
-after the world as well.
+visible even when the soldier is behind cover. Particles are drawn after the
+world as well; impact sparks need to remain visible on the face of the cover
+they strike.
 
 ### 10.7 HUD layout
 
@@ -870,8 +878,9 @@ screenY = originY + (x + y) * scaleY - z + shakeY
 - Billboards: 15x19 trees and 9x10 soldier bodies with legs, projected gun
   direction and a straw/cream/clay muzzle flash. Shadows are soft 8x8 dithered
   ellipses offset south-east.
-- Depth sorting uses world `x + y`, then type order (cover 0, tree 1, soldier 2),
-  then x. This produces correct occlusion for the south-facing camera.
+- Depth sorting uses world `x + y`, then type order (cover 0, tree 1, soldier 2,
+  bullet 3), then x. This produces correct occlusion for the south-facing
+  camera, including bullets hidden behind cover.
 - Team markers: a 7x4 player-coloured pennant above each living soldier, drawn
   after the world so occlusion does not hide the soldiers entirely.
 - HUD/cards: paper strip and paper cards, umber borders, cream highlight lines,
@@ -906,12 +915,13 @@ are recorded on the non-repeat keydown and cleared after sampling.
 
 Touch is enabled when `(pointer: coarse)` matches or the device reports more
 than zero touch points. `?touch=1` and `?touch=0` force the mode on or off. The
-host adds a `touch` class to `<body>`, which reveals the DOM control pad and
-hides the desktop caption. Touch defaults to VS CPU; the pad drives P1 only.
+host adds a `touch` class to `<body>`, which reveals the circular joystick and
+hides the desktop caption. Touch defaults to VS CPU; the joystick drives P1
+only.
 
 | Function | Touch control |
 | --- | --- |
-| P1 up/down/left/right | Virtual D-pad |
+| P1 move / aim | Circular analog joystick, any direction including diagonals |
 | P1 fire | Large FIRE button |
 | Start/rematch/resume | START |
 | Pause | PAUSE |
@@ -919,11 +929,16 @@ hides the desktop caption. Touch defaults to VS CPU; the pad drives P1 only.
 | Mute | MUTE |
 | Reseed/restart | NEW |
 
-Each held button records its `pointerId`, so the pad and FIRE can be used at the
-same time. Releases are handled on the button and again on window `pointerup` /
-`pointercancel`; window blur clears every touch state. One-shot buttons feed the
-same `InputState` edge flags as the keyboard and are cleared after sampling. The
-touch controls are styled to match the paper UI, with `touch-action: none` and
+The joystick captures one pointer and maps its offset from the stick centre to
+an analog `Vec2`. A 0.16 radius dead zone suppresses accidental input, the
+vector is clamped to the unit circle, and the knob is drawn with a 0.26-width
+travel. Because one pointer covers the whole circle, diagonals such as
+left+down and up+right work with a single thumb. FIRE tracks its own pointer,
+so movement and fire can be held together. Releases are handled on the element
+and again on window `pointerup` / `pointercancel`; window blur clears every
+touch state. One-shot buttons feed the same `InputState` edge flags as the
+keyboard and are cleared after sampling. The touch controls are styled to match
+the paper UI, with `touch-action: none` and
 `-webkit-tap-highlight-color: transparent`.
 
 ### 11.3 Axis normalisation
@@ -987,8 +1002,8 @@ dart run tool/seed_sheet.dart
 
 `web/main.dart` finds `#screen`, casts it to `HTMLCanvasElement`, constructs
 `SniperApp` and starts the loop. `web/index.html` loads `main.dart.js` with
-`defer`, applies the warm paper shell, the fluid 4:3 canvas and the touch pad,
-and documents the controls. The compiled build is published from the
+`defer`, applies the warm paper shell, the fluid 4:3 canvas and the touch
+joystick, and documents the controls. The compiled build is published from the
 `gh-pages` branch at <https://xyzzyapps.github.io/sniper/>.
 
 ### 13.3 URL parameters
@@ -1003,7 +1018,7 @@ and documents the controls. The compiled build is published from the
 | `mute` | `1` starts muted. |
 | `view` | `iso` or `3q` selects the starting camera. |
 | `iso` | `1` isometric, `0` oblique. |
-| `touch` | `1` forces the touch pad and CPU mode; `0` forces desktop. |
+| `touch` | `1` forces the touch joystick and CPU mode; `0` forces desktop. |
 
 `warp` is intended for screenshots, demos and smoke tests. It advances the real
 simulation, including AI decisions.
@@ -1012,7 +1027,7 @@ simulation, including AI decisions.
 
 ### 14.1 Automated suite
 
-Run `dart test`. The suite contains 69 tests:
+Run `dart test`. The suite contains 70 tests:
 
 | File | Coverage |
 | --- | --- |
@@ -1071,7 +1086,7 @@ The captured images confirm canvas upload, palette conversion, both camera
 projections, layout, HUD, preselected mode and simulated round progression.
 Touch layout is checked at 390x844 portrait and 844x390 landscape using Chrome
 DevTools `Emulation.setDeviceMetricsOverride`. `Input.dispatchMouseEvent` on the
-START and D-pad buttons verifies that DOM pointer events reach `InputState`.
+START button and joystick verifies that DOM pointer events reach `InputState`.
 
 ### 14.4 Manual test checklist
 
@@ -1091,10 +1106,11 @@ START and D-pad buttons verifies that DOM pointer events reach `InputState`.
 14. Browser resize keeps a crisp, centred 4:3 game; portrait and landscape both
     fit without horizontal overflow.
 15. CPU mode advances, takes cover and can win against an idle player.
-16. On a coarse-pointer device the touch pad appears and VS CPU is selected.
+16. On a coarse-pointer device the touch joystick appears and VS CPU is selected.
 17. Tapping START leaves the title and begins Round 1.
-18. Holding a D-pad direction moves P1; holding FIRE shoots and reloads.
-19. `?touch=1` forces the pad on desktop and `?touch=0` forces the keyboard
+18. Pushing the joystick moves P1 in any direction, including diagonals; holding
+    FIRE shoots and reloads.
+19. `?touch=1` forces the joystick on desktop and `?touch=0` forces the keyboard
     layout.
 
 ## 15. Tuning constants
@@ -1188,6 +1204,21 @@ START and D-pad buttons verifies that DOM pointer events reach `InputState`.
 - Music and richer sound design.
 
 ## 19. Change log
+
+### 0.7.0 - 2026-12-05
+
+- Replaced the four-button touch D-pad with a circular analog joystick. One
+  pointer now covers all directions, so up+right and left+down diagonals work
+  with a single thumb; the knob follows the drag and a dead zone suppresses
+  accidental input.
+- Joystick and FIRE still use separate pointers, so movement and fire can be
+  held together.
+- Bullets now collide using their 1.1px radius instead of a centre point, so a
+  round cannot clip the corner of a pillar, boulder or tree tile.
+- Bullets now join the world depth sort in both cameras. Cover in front of a
+  round hides it, so the trail no longer appears to pass through walls, rocks
+  or trees. Impact particles remain a late pass so sparks stay visible.
+- Added a collision test for bullet-radius corner clipping; 70 tests passing.
 
 ### 0.6.0 - 2026-12-05
 

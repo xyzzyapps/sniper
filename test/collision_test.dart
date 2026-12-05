@@ -13,6 +13,13 @@ void main() {
       expect(circleOverlapsSolid(level, const Vec2(20, 3), 2.5), isFalse);
     });
 
+    test('bullet-radius circles cannot clip a wall corner', () {
+      final Level level = levelFromRows(<String>['.....', '..#..', '.....']);
+      final Vec2 corner = const Vec2(16.6, 16.6);
+      expect(level.isSolidAt(corner.x, corner.y), isFalse);
+      expect(circleOverlapsSolid(level, corner, 1.1), isTrue);
+    });
+
     test('treats everything outside the arena as solid', () {
       final Level level = levelFromRows(<String>['...', '...', '...']);
       expect(circleOverlapsSolid(level, const Vec2(-2, 8), 2.5), isTrue);

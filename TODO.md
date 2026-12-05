@@ -1,6 +1,6 @@
 # TODO - SNIPER
 
-Status: complete for v0.6.0
+Status: complete for v0.7.0
 
 ## Phase 1 - Scaffold
 - [x] Create Dart project metadata (`pubspec.yaml`, analysis options, gitignore)
@@ -111,7 +111,7 @@ Status: complete for v0.6.0
 - [x] Enable GitHub Pages and verify the live site
 
 ## Phase 12 - Mobile touch support
-- [x] Add virtual D-pad, FIRE and utility buttons to the page shell
+- [x] Add touch controls, FIRE and utility buttons to the page shell
 - [x] Wire pointer events with multi-touch pointer tracking
 - [x] Merge touch held state and edge flags into `InputState`
 - [x] Detect coarse pointers / touch points and default to VS CPU
@@ -121,20 +121,31 @@ Status: complete for v0.6.0
 - [x] Move controls to the page edges in landscape
 - [x] Add safe-area padding, touch-action and tap-highlight handling
 - [x] Verify 390x844 portrait and 844x390 landscape with mobile emulation
-- [x] Verify START and D-pad through dispatched pointer events
+- [x] Verify START and movement through dispatched pointer events
 - [x] Add `docs/mobile.png` and update README/SPEC
 - [x] Run format, analyze, test and JS build
 
+## Phase 13 - Analog joystick and bullet occlusion
+- [x] Replace the touch D-pad with a circular analog joystick
+- [x] Support all diagonals from a single pointer, with a dead zone and knob travel
+- [x] Keep joystick and FIRE on separate pointers
+- [x] Collide bullets with a circle radius to stop corner clipping
+- [x] Depth-sort bullets with walls, rocks, trees and soldiers in both cameras
+- [x] Add a bullet-corner collision test
+- [x] Verify mobile joystick movement and layout in Chrome
+- [x] Update README/SPEC and mobile screenshot
+- [x] Run format, analyze, test and JS build
+
 ## Verification snapshot
-- Automated tests: 69 passing.
+- Automated tests: 70 passing.
 - Web bundle: `dart compile js -O2 -o web/main.dart.js web/main.dart` succeeds.
 - Browser: headless Chrome screenshots verified the 320x240 title, isometric scene, oblique board, debug overlay and round card.
 - AI: debug screenshot after 20 simulated seconds showed CPU scoring on the larger arena; AI-vs-AI soak passes.
 - Visual tools: `tool/render_preview.dart` and `tool/seed_sheet.dart` regenerate PNGs.
 - Dev server: `dart run tool/serve.dart` serves HTML and JS with no-cache headers.
 - Live demo: <https://xyzzyapps.github.io/sniper/> (GitHub Pages, `gh-pages` branch).
-- Mobile: 390x844 portrait and 844x390 landscape verified with Chrome DevTools emulation; touch START and D-pad reached `InputState`.
-- Commits: v0.2.0 at `5bc2c4e`, v0.3.0 at `121b603`, v0.4.0 at `77baf6a`; v0.5.0 is the native-resolution release; v0.6.0 adds mobile touch.
+- Mobile: 390x844 portrait and 844x390 landscape verified with Chrome DevTools emulation; touch START and analog joystick reached `InputState`.
+- Commits: v0.2.0 at `5bc2c4e`, v0.3.0 at `121b603`, v0.4.0 at `77baf6a`; v0.5.0 is the native-resolution release; v0.6.0 adds mobile touch; v0.7.0 adds the analog joystick and bullet occlusion.
 
 ## Future work
 - Gamepad and mouse aim.

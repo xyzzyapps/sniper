@@ -99,8 +99,7 @@ class SceneRenderer {
 
     _drawPage();
     _drawTerrain(match.level, ox, oy);
-    _drawScene(match.level, match.soldiers, ox, oy);
-    _drawBullets(match, ox, oy);
+    _drawScene(match.level, match.soldiers, ox, oy, bullets: match.bullets);
     _drawParticles(match, ox, oy);
     _drawHud(game, match);
     _drawMatchOverlays(game, match, time);
@@ -249,6 +248,7 @@ class SceneRenderer {
     int ox,
     int oy, {
     bool drawBars = true,
+    List<Bullet> bullets = const <Bullet>[],
   }) {
     final List<_Drawable> drawables = <_Drawable>[];
 
@@ -300,6 +300,19 @@ class SceneRenderer {
           2,
           soldier.pos.x,
           () => _drawSoldier(soldier, ox, oy),
+        ),
+      );
+    }
+
+    // Bullets join the world depth sort so a wall, boulder or tree in front of
+    // them hides the round instead of letting it appear to pass through.
+    for (final Bullet bullet in bullets) {
+      drawables.add(
+        _Drawable(
+          bullet.pos.y + 0.5,
+          3,
+          bullet.pos.x,
+          () => _drawBullet(bullet, ox, oy),
         ),
       );
     }
@@ -594,24 +607,16 @@ class SceneRenderer {
     }
   }
 
-  void _drawBullets(Match match, int ox, int oy) {
-    for (final Bullet bullet in match.bullets) {
-      final Vec2 direction = bullet.vel.normalized();
-      final int x = fieldLeft + bullet.pos.x.round() + ox;
-      final int y = fieldTop + bullet.pos.y.round() + oy;
-      for (int i = 1; i <= 6; i++) {
-        final int tx = (x - direction.x * i).round();
-        final int ty = (y - direction.y * i).round();
-        fb.fillRect(
-          tx,
-          ty,
-          2,
-          2,
-          i <= 3 ? MiniPalette.straw : MiniPalette.cream,
-        );
-      }
-      fb.fillRect(x - 1, y - 1, 3, 3, MiniPalette.cream);
+  void _drawBullet(Bullet bullet, int ox, int oy) {
+    final Vec2 direction = bullet.vel.normalized();
+    final int x = fieldLeft + bullet.pos.x.round() + ox;
+    final int y = fieldTop + bullet.pos.y.round() + oy;
+    for (int i = 1; i <= 6; i++) {
+      final int tx = (x - direction.x * i).round();
+      final int ty = (y - direction.y * i).round();
+      fb.fillRect(tx, ty, 2, 2, i <= 3 ? MiniPalette.straw : MiniPalette.cream);
     }
+    fb.fillRect(x - 1, y - 1, 3, 3, MiniPalette.cream);
   }
 
   void _drawParticles(Match match, int ox, int oy) {
@@ -773,7 +778,7 @@ class SceneRenderer {
     if (game.touchMode) {
       BitmapFont.drawCentered(
         fb,
-        'PAD MOVE   FIRE SHOOT',
+        'STICK MOVE   FIRE SHOOT',
         172,
         MiniPalette.warmGrey,
       );

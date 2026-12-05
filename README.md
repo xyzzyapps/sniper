@@ -25,8 +25,9 @@ the compiled `main.dart.js`, and a `.nojekyll` marker.
   dithering, 3x5 bitmap font, fluid pixelated scaling and a warm paper page
   shell.
 - Local two-player (shared keyboard) and a cover-aware CPU opponent.
-- Touch layout for phones and tablets: virtual D-pad, FIRE, START, PAUSE, VIEW,
-  MUTE and NEW. Touch defaults to VS CPU, and portrait and landscape both fit.
+- Touch layout for phones and tablets: a circular analog joystick (including
+  diagonals), FIRE, START, PAUSE, VIEW, MUTE and NEW. Touch defaults to VS CPU,
+  and portrait and landscape both fit.
 - One-hit-kill rounds, first to three, 90-second round clock.
 - A 24x20 tile arena (192x160 world pixels) with procedurally generated,
   mirrored cover: guaranteed cover near both spawns, no opening line of sight,
@@ -51,7 +52,7 @@ The same arena in the optional oblique 3/4 camera:
 
 ![Round result](docs/round_over.png)
 
-On touch devices the pad and action buttons appear automatically:
+On touch devices the joystick and action buttons appear automatically:
 
 <img src="docs/mobile.png" alt="SNIPER on a phone" width="280">
 
@@ -101,13 +102,13 @@ alignment.
 
 ### Touch devices
 
-On a coarse-pointer or touch-capable device, the browser adds a control pad
-below the game (or at the page edges in landscape). Touch starts in **VS CPU**
-mode; the pad drives P1 and the CPU takes the red soldier.
+On a coarse-pointer or touch-capable device, the browser adds a circular analog
+joystick below the game (or at the page edges in landscape). Touch starts in
+**VS CPU** mode; the stick drives P1 and the CPU takes the red soldier.
 
 | Action | Touch control |
 | --- | --- |
-| Move / aim | Virtual D-pad |
+| Move / aim | Circular analog joystick (8-way diagonals) |
 | Fire | FIRE |
 | Start / rematch / resume | START |
 | Pause | PAUSE |
@@ -115,9 +116,11 @@ mode; the pad drives P1 and the CPU takes the red soldier.
 | Mute | MUTE |
 | New map / restart | NEW |
 
-The pad and FIRE use separate pointers, so they can be held together. On a
+The joystick and FIRE use separate pointers, so they can be held together.
+Pushing the stick diagonally gives a diagonal move and aim direction, which is
+why up+right and left+down no longer require two separate buttons. On a
 touchscreen laptop you can force the desktop layout with `?touch=0`, or force
-the pad with `?touch=1`.
+the joystick with `?touch=1`.
 
 ## Rules
 
@@ -216,7 +219,7 @@ Useful for demos, screenshots and bug reproduction:
 | `?view=iso` | Start in the isometric camera (default). |
 | `?view=3q` | Start in the oblique 3/4 camera. |
 | `?iso=0` | Shorthand for the oblique camera. |
-| `?touch=1` | Force the touch pad and CPU mode. |
+| `?touch=1` | Force the touch joystick and CPU mode. |
 | `?touch=0` | Force the keyboard/desktop layout. |
 
 Example:
@@ -227,7 +230,7 @@ http://localhost:8080/?autostart=1&cpu=1&seed=4242&warp=3&view=iso&debug=1
 
 ## Testing
 
-`dart test` runs 69 tests covering:
+`dart test` runs 70 tests covering:
 
 - deterministic RNG and seeded arena generation, including 400 generated seeds
   with symmetry, connectivity, cover and opening-sightline invariants;
@@ -242,7 +245,7 @@ The browser build is also smoke-tested by compiling with `dart compile js` and
 capturing headless Chrome screenshots of the title, gameplay, round flow and
 both cameras. Touch layout is checked with Chrome DevTools mobile emulation at
 390x844 portrait and 844x390 landscape, including dispatched pointer events on
-the START and D-pad controls.
+the START button and analog joystick.
 
 ## Technical notes
 
@@ -251,11 +254,15 @@ the START and D-pad controls.
 - All gameplay lives in `lib/src/core/` and has no browser dependency. The web
   layer only supplies input, audio, and a 320x240 RGBA canvas upload.
 - The page shell sizes the canvas with CSS `min(960px, 100vw - padding,
-  (100dvh - reserved controls) * 4 / 3)`. Touch mode reserves space for the pad
-  in portrait and pins the pad to the page edges in short landscape viewports.
-- Touch buttons are ordinary DOM buttons tracked by pointer ID. They merge into
-  the same `InputState` as the keyboard, so the simulation has no touch-specific
-  code paths.
+  (100dvh - reserved controls) * 4 / 3)`. Touch mode reserves space for the
+  joystick in portrait and pins it to the page edges in short landscape
+  viewports.
+- Touch buttons are ordinary DOM elements tracked by pointer ID. The joystick
+  sends an analog direction vector; FIRE and the utility buttons send held or
+  edge actions. They merge into the same `InputState` as the keyboard, so the
+  simulation has no touch-specific code paths.
+- Bullets join the world depth sort, so cover in front of a round hides it
+  instead of letting the trail draw over a wall, boulder or tree.
 - The isometric camera projects the 24x20 collision grid into a diamond:
   `screenX = 148 + (x - y) * 0.78`, `screenY = 41 + (x + y) * 0.54 - z`. Walls,
   rocks, trees and soldiers are depth-sorted by world `x + y`. Boulders and
