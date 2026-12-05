@@ -1231,3 +1231,11 @@ projections, layout, HUD, preselected mode and simulated round progression.
 - Browser host with fixed-step loop, keyboard, Web Audio, CRT shell.
 - 66 automated tests plus headless browser verification.
 - README, SPEC, preview renderer and dev server.
+
+## 20. License
+
+SNIPER is source-available under the PolyForm Noncommercial License 1.0.0.
+Noncommercial use, study, modification and sharing are permitted. Commercial
+use requires a separate license from Xyzzy Apps (xyzzyapps@gmail.com). The full
+terms are in [`LICENSE`](LICENSE). PolyForm Noncommercial is not an OSI
+open-source license.

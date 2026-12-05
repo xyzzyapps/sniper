@@ -102,6 +102,12 @@ Status: complete for v0.5.0
 - [x] Update docs/SPEC/README
 - [x] Run format, analyze, test and JS build
 
+## Phase 11 - Repository and license
+- [x] Add PolyForm Noncommercial License 1.0.0 (`LICENSE`)
+- [x] Copyright notice uses the git author identity (Xyzzy Apps)
+- [x] Document the license in README and SPEC
+- [x] Create the GitHub repository and push `master`
+
 ## Verification snapshot
 - Automated tests: 69 passing.
 - Web bundle: `dart compile js -O2 -o web/main.dart.js web/main.dart` succeeds.

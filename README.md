@@ -229,6 +229,15 @@ capturing headless Chrome screenshots of the title, gameplay and round flow.
 - Seeds are shown in the HUD (five digits) and the title screen. The debug
   overlay shows the full arena seed for every round.
 
+## License
+
+SNIPER is source-available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE).
+
+Noncommercial use, study, modification and sharing are permitted. Commercial
+use requires a separate license from the copyright holder, Xyzzy Apps
+(`xyzzyapps@gmail.com`). This is not an OSI open-source license.
+
 ## Credits
 
 Inspired by Sensible Software's *Cannon Fodder* and the PICO-8 fantasy console
