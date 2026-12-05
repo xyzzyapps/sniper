@@ -236,7 +236,8 @@ SNIPER is source-available under the
 
 Noncommercial use, study, modification and sharing are permitted. Commercial
 use requires a separate license from the copyright holder, Xyzzy Apps
-(`xyzzyapps@gmail.com`). This is not an OSI open-source license.
+(`xyzzyapps@gmail.com`). This is not an OSI open-source license. The required
+copyright notice is in [`NOTICE`](NOTICE).
 
 ## Credits
 
